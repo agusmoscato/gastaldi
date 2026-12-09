@@ -1,0 +1,73 @@
+import type { Metadata, Viewport } from "next";
+import { Big_Shoulders, Hanken_Grotesk } from "next/font/google";
+import Script from "next/script";
+import "./globals.css";
+import "./brand.generated.css";
+import { media } from "@/content/media";
+import { OG_IMAGE, abs } from "@/lib/seo";
+import { JsonLd } from "@/components/JsonLd";
+import { siteConfig as s } from "@/content/site.config";
+import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
+import { WhatsAppFloat } from "@/components/WhatsAppFloat";
+
+const display = Big_Shoulders({ subsets: ["latin"], weight: ["700", "800", "900"], variable: "--font-display", display: "swap" });
+const sans = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+
+export const metadata: Metadata = {
+  metadataBase: new URL(s.url),
+  title: { default: `${s.nombre} | ${s.lema}`, template: `%s | ${s.nombreCorto}` },
+  description: s.descripcion,
+  openGraph: { type: "website", locale: "es_AR", siteName: s.nombre, title: `${s.nombre} | ${s.lema}`, description: s.descripcion, images: [{ url: OG_IMAGE, width: 1200, height: 630 }] },
+  twitter: { card: "summary_large_image", images: [OG_IMAGE] },
+  icons: { icon: media.favicon ?? "/brand/favicon.svg", apple: media.appleTouch ?? undefined },
+  ...(s.searchConsoleVerification ? { verification: { google: s.searchConsoleVerification } } : {}),
+};
+export const viewport: Viewport = { themeColor: "#16181a", width: "device-width", initialScale: 1 };
+
+const logoUrl = abs(media.logo?.src ?? "/brand/favicon.svg");
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": ["HardwareStore", "LocalBusiness"],
+      "@id": `${s.url}/#negocio`,
+      name: s.nombre,
+      url: s.url,
+      logo: logoUrl,
+      image: abs(OG_IMAGE),
+      description: s.descripcion,
+      telephone: s.whatsapp.lineas.map((l) => l.visible),
+      address: { "@type": "PostalAddress", streetAddress: s.direccion.calle, addressLocality: s.direccion.localidad, addressRegion: s.direccion.provincia, postalCode: s.direccion.cp, addressCountry: s.direccion.pais },
+      geo: { "@type": "GeoCoordinates", latitude: s.direccion.lat, longitude: s.direccion.lng },
+      hasMap: s.direccion.mapsUrl,
+      areaServed: s.areaServed.map((name) => ({ "@type": "AdministrativeArea", name })),
+      // Solo se publican los horarios cuando el cliente confirma los días (site.config.ts › horarios.confirmados).
+      ...(s.horarios.confirmados ? { openingHoursSpecification: s.horarios.schema.map((h) => ({ "@type": "OpeningHoursSpecification", dayOfWeek: h.dias, opens: h.abre, closes: h.cierra })) } : {}),
+      sameAs: [s.redes.instagram, s.redes.facebook, s.googleBusinessUrl].filter(Boolean),
+    },
+    { "@type": "WebSite", "@id": `${s.url}/#web`, url: s.url, name: s.nombre, inLanguage: "es-AR", publisher: { "@id": `${s.url}/#negocio` } },
+  ],
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const ga = process.env.NEXT_PUBLIC_GA_ID;
+  return (
+    <html lang="es-AR" className={`${display.variable} ${sans.variable}`}>
+      <body>
+        <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[60] focus:bg-white focus:p-3 focus:font-bold">Saltar al contenido</a>
+        <Header />
+        <main id="contenido">{children}</main>
+        <Footer />
+        <WhatsAppFloat />
+        <JsonLd data={jsonLd} />
+        {ga && (
+          <>
+            <Script src={`https://www.googletagmanager.com/gtag/js?id=${ga}`} strategy="afterInteractive" />
+            <Script id="ga4" strategy="afterInteractive">{`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}window.gtag=gtag;gtag('js',new Date());gtag('config','${ga}');`}</Script>
+          </>
+        )}
+      </body>
+    </html>
+  );
+}

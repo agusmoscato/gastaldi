@@ -1,0 +1,106 @@
+# Apache (Hostinger). Sitio estático generado con Next.js + endpoints PHP en /api.
+# Versión canónica: https://egastaldi.com.ar (HTTPS, SIN www).
+Options -Indexes
+ServerSignature Off
+DirectoryIndex index.html
+AddDefaultCharset UTF-8
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # 1) HTTPS + una sola versión del dominio (sin www), con 301 y en un solo salto
+  RewriteCond %{HTTPS} !=on [OR]
+  RewriteCond %{HTTP_HOST} ^www\. [NC]
+  RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
+  RewriteCond %{HTTP_HOST} ^(?:www\.)?(.+?)(?::\d+)?$ [NC]
+  RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+
+  # 2) Archivos ocultos y de configuración: prohibidos (excepto /.well-known)
+  RewriteRule (^|/)\.(?!well-known/) - [F,L]
+  RewriteRule \.(log|md|env|ini|sql|bak|sh|lock)$ - [F,L,NC]
+  RewriteRule ^(package|package-lock|composer|tsconfig)\.json$ - [F,L,NC]
+  RewriteRule ^api/_lib(/|$) - [F,L]
+
+  # 3) Redirecciones 301 desde la web vieja (WordPress/WooCommerce). Ver REDIRECCIONES.md
+  RewriteRule ^tienda(/.*)?$                         /productos/ [R=301,L]
+  RewriteRule ^marcas/?$                             /productos/ [R=301,L]
+  RewriteRule ^(blog|testimonios)(/.*)?$             /nosotros/ [R=301,L]
+  RewriteRule ^(category|tag|author|feed|comments)(/.*)?$ /nosotros/ [R=301,L]
+  RewriteRule ^(19|20)[0-9]{2}(/[0-9]{2})?/?$        /nosotros/ [R=301,L]
+  RewriteRule ^ciel-exitoso-lanzamiento-de-durlock/?$ /productos/#construccion-en-seco [R=301,L,NE]
+  RewriteRule ^(preguntas-frecuentes|politica-de-privacidad|reembolso_devoluciones)/?$ /contacto/ [R=301,L]
+  RewriteRule ^lista-de-presupuesto/?$               /mayoristas/ [R=301,L]
+  RewriteRule ^(cuenta|lista-de-deseos|carrito|checkout|pago|etiqueta-producto)(/.*)?$ /productos/ [R=301,L]
+  RewriteRule ^wp-sitemap.*\.xml$                    /sitemap.xml [R=301,L]
+
+  # Categorías y productos viejos → ancla del rubro equivalente
+  RewriteRule ^(categoria-producto|productos)/(termotanques|tanques|tubos|acqua-system|sigas)(/.*)?$ /productos/#plomeria [R=301,L,NE]
+  RewriteRule ^(categoria-producto|productos)/(calefactores|tromen|barbieri|caldera)(/.*)?$          /productos/#tromen [R=301,L,NE]
+  RewriteRule ^(categoria-producto|productos)/(puertas-de-exterior|puertas-de-interior|oblak|aluminio|ventanas)(/.*)?$ /productos/#aberturas [R=301,L,NE]
+  RewriteRule ^(categoria-producto|productos)/(placas|enchapadora-san-juan)(/.*)?$                    /productos/#melamina [R=301,L,NE]
+  RewriteRule ^(categoria-producto|productos)/(construccion-en-seco|durlock|eternit|placas-eternit)(/.*)?$ /productos/#construccion-en-seco [R=301,L,NE]
+  RewriteRule ^(categoria-producto|productos)/(sanitario|ferrum|acero)(/.*)?$                         /productos/#sanitarios [R=301,L,NE]
+  RewriteRule ^(categoria-producto|productos)/(fv)(/.*)?$                                             /productos/#griferias [R=301,L,NE]
+  RewriteRule ^(categoria-producto|productos)/(cortines)(/.*)?$                                       /productos/#porcelanatos-y-ceramicas [R=301,L,NE]
+  RewriteRule ^(categoria-producto|productos)/(hierros-y-metales)(/.*)?$                              /productos/#hierros-y-mallas [R=301,L,NE]
+  RewriteRule ^(categoria-producto|productos)/(madera)(/.*)?$                                         /productos/#maderas [R=301,L,NE]
+  RewriteRule ^(categoria-producto|productos)/(postes|sincategoria)(/.*)?$                            /productos/#corralon-de-materiales [R=301,L,NE]
+  # Cualquier otra ruta vieja de producto/categoría: a la página de productos (nunca a un 404)
+  RewriteRule ^categoria-producto(/.*)?$             /productos/ [R=301,L]
+  RewriteCond %{REQUEST_URI} !\.(txt|html|js|css|json)$
+  RewriteRule ^productos/.+$                         /productos/ [R=301,L]
+</IfModule>
+
+ErrorDocument 404 /404.html
+ErrorDocument 403 /404.html
+
+# ---- Compresión ----
+<IfModule mod_brotli.c>
+  AddOutputFilterByType BROTLI_COMPRESS text/html text/css application/javascript text/javascript application/json image/svg+xml text/plain application/xml
+</IfModule>
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript text/javascript application/json image/svg+xml text/plain application/xml
+</IfModule>
+
+# ---- Cache ----
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresDefault "access plus 1 hour"
+  ExpiresByType text/html "access plus 0 seconds"
+  ExpiresByType text/plain "access plus 1 hour"
+  ExpiresByType application/xml "access plus 1 hour"
+  ExpiresByType image/avif "access plus 1 month"
+  ExpiresByType image/webp "access plus 1 month"
+  ExpiresByType image/jpeg "access plus 1 month"
+  ExpiresByType image/png "access plus 1 month"
+  ExpiresByType image/svg+xml "access plus 1 month"
+  ExpiresByType video/mp4 "access plus 1 month"
+  ExpiresByType video/webm "access plus 1 month"
+</IfModule>
+
+<IfModule mod_headers.c>
+  # Seguridad
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+  # CSP: sitio propio + Google Analytics/Tag Manager + embed de Google Maps + Turnstile (opcional).
+  # 'unsafe-inline' en script-src: Next.js exporta scripts inline de hidratación (ver README).
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com https://*.gstatic.com https://*.googleapis.com https://maps.gstatic.com; font-src 'self' data:; media-src 'self'; connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; frame-src https://www.google.com https://maps.google.com https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests"
+
+  # HTML: siempre revalidar. Assets con hash: 1 año inmutables.
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <If "%{REQUEST_URI} =~ m#^/_next/static/#">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+  <If "%{REQUEST_URI} =~ m#^/media/#">
+    Header set Cache-Control "public, max-age=2592000"
+  </If>
+</IfModule>
+
+AddType video/webm .webm
+AddType image/avif .avif

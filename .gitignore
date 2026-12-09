@@ -1,0 +1,16 @@
+node_modules
+.next
+.env
+.env.local
+.agents
+next-env.d.ts
+media-raw/*
+!media-raw/**/.gitkeep
+!media-raw/**/
+
+public_html.zip
+out
+tests/.tmp
+gastaldi-private
+public_html
+tsconfig.tsbuildinfo

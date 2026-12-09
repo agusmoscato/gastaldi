@@ -1,0 +1,8 @@
+# Sin acceso directo desde la web (Apache 2.4 y 2.2).
+<IfModule mod_authz_core.c>
+  Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+  Order deny,allow
+  Deny from all
+</IfModule>
