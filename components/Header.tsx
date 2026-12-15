@@ -41,7 +41,7 @@ export function Header() {
       <div className="hdr-in mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 md:h-20 md:px-8">
         <Link href="/" className="flex min-w-0 items-center gap-3" aria-label={`${siteConfig.nombre} - Inicio`}>
           <BrandMark height={40} onDark compact />
-          {(!(media.logo && siteConfig.logoIncluyeNombre) || media.isotipo) && <span translate="no" className="display text-xl leading-none sm:hidden">Gastaldi<span className="block text-[0.56em] font-semibold tracking-[0.08em] text-arena sm:text-[0.62em] sm:tracking-[0.12em]">Campo y Construcción</span></span>}
+          {!media.logo && <span translate="no" className="display text-xl leading-none">Gastaldi<span className="block text-[0.56em] font-semibold tracking-[0.08em] text-arena sm:text-[0.62em] sm:tracking-[0.12em]">Campo y Construcción</span></span>}
         </Link>
         <nav aria-label="Principal" className="hidden items-center gap-8 lg:flex">
           {NAV.map((n) => (
@@ -50,7 +50,7 @@ export function Header() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
-          <WhatsAppButton origen="header" className="btn btn-wa hidden !min-h-11 sm:inline-flex">Consultar</WhatsAppButton>
+          <WhatsAppButton origen="header" className="btn btn-wa max-sm:!hidden !min-h-11">Consultar</WhatsAppButton>
           <button type="button" className="grid size-12 place-items-center lg:hidden" aria-expanded={open} aria-controls="menu-movil" aria-label={open ? "Cerrar menú" : "Abrir menú"} onClick={() => setOpen(!open)}>
             <span aria-hidden="true" className="relative block h-3.5 w-7">
               <span className={`absolute left-0 h-0.5 w-7 bg-white transition-transform duration-200 ${open ? "top-1.5 rotate-45" : "top-0"}`} />

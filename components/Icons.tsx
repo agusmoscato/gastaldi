@@ -17,3 +17,13 @@ export function InstagramIcon({ className }: { className?: string }) {
 export function FacebookIcon({ className }: { className?: string }) {
   return <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true"><path d="M13.5 21v-7.5H16l.5-3h-3V8.6c0-.9.3-1.5 1.600-1.500H16.700V4.400C16.400 4.400 15.500 4.300 14.500 4.300c-2.200 0-3.600 1.300-3.600 3.700v2.500H8.500v3h2.400V21h2.600Z" /></svg>;
 }
+
+const L = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+export function BoxIcon({ className }: { className?: string }) { return <svg viewBox="0 0 24 24" {...L} className={className} aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z" /><path d="m3 8 9 5 9-5M12 13v8" /></svg>; }
+export function AdviceIcon({ className }: { className?: string }) { return <svg viewBox="0 0 24 24" {...L} className={className} aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5Z" /><path d="M8 9.5h8M8 12.5h5" /></svg>; }
+export function TruckIcon({ className }: { className?: string }) { return <svg viewBox="0 0 24 24" {...L} className={className} aria-hidden="true"><path d="M2 6h11v10H2zM13 10h4l4 3v3h-8" /><circle cx="7" cy="17.5" r="1.8" /><circle cx="17" cy="17.5" r="1.8" /></svg>; }
+export function VolumeIcon({ className }: { className?: string }) { return <svg viewBox="0 0 24 24" {...L} className={className} aria-hidden="true"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z" /><path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5" /></svg>; }
+export function GridIcon({ className }: { className?: string }) { return <svg viewBox="0 0 24 24" {...L} className={className} aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" /><rect x="13.5" y="3.5" width="7" height="7" /><rect x="3.5" y="13.5" width="7" height="7" /><rect x="13.5" y="13.5" width="7" height="7" /></svg>; }
+export function WarehouseIcon({ className }: { className?: string }) { return <svg viewBox="0 0 24 24" {...L} className={className} aria-hidden="true"><path d="M3 10 12 4l9 6v10H3V10Z" /><path d="M8 20v-6h8v6M8 17h8" /></svg>; }
+export function ChatIcon({ className }: { className?: string }) { return <svg viewBox="0 0 24 24" {...L} className={className} aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.7 7.1L4 20l.9-4.1A8 8 0 1 1 20 12Z" /><path d="M9 11h6M9 14h4" /></svg>; }
+export function CalendarIcon({ className }: { className?: string }) { return <svg viewBox="0 0 24 24" {...L} className={className} aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="1" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>; }

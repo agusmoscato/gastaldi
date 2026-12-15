@@ -8,6 +8,8 @@
  * ÚNICA fuente de datos de contacto. Cambiá acá y se actualiza todo el sitio.
  */
 export const siteConfig = {
+  /** "Desde 1970" en la franja bajo el hero. APAGADO hasta que el cliente confirme el año (ver PENDIENTES.md). */
+  mostrarDesde1970: false,
   nombre: "Gastaldi Campo y Construcción",
   nombreCorto: "Gastaldi",
   lema: "Todo para el Campo y la Construcción",

@@ -67,12 +67,13 @@ body { background: var(--color-hueso); color: var(--color-carbon); font-family: 
 /* Tarjetas: levantan y hacen zoom de imagen con hover; presión al tocar */
 .card { transition: transform .3s var(--ease-out), box-shadow .3s var(--ease-out); will-change: transform; }
 .card .card-img { transition: transform .6s var(--ease-out); }
-.card .card-go { opacity: 0; transform: translateX(-6px); transition: opacity .25s, transform .25s var(--ease-out); }
+.card .card-go { opacity: 1; transition: transform .25s var(--ease-out); }
+.card .card-go svg { transition: transform .25s var(--ease-out); }
 .card:active { transform: scale(.98); }
 @media (hover: hover) {
   .card:hover { transform: translateY(-4px); box-shadow: 0 14px 28px -12px rgb(0 0 0 / .45); }
   .card:hover .card-img { transform: scale(1.04); }
-  .card:hover .card-go, .card:focus-visible .card-go { opacity: 1; transform: none; }
+  .card:hover .card-go svg, .card:focus-visible .card-go svg { transform: translateX(4px); }
 }
 @media (hover: none) { .card .card-go { opacity: 1; transform: none; } }
 
@@ -114,3 +115,7 @@ dialog.lb::backdrop { background: #000; opacity: .96; }
 }
 .chips { scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
+
+/* El botón flotante de WhatsApp se oculta mientras el hero está en pantalla (el hero ya tiene su botón). */
+.wa-in { transition: opacity .25s, visibility .25s; }
+html[data-hero="1"] .wa-in { opacity: 0; visibility: hidden; pointer-events: none; }

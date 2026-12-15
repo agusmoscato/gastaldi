@@ -88,7 +88,7 @@ export function ProductCatalog({ rubros, productos }: { rubros: Rubro[]; product
             {r.imagen && <div className="relative mb-8 aspect-[16/7] overflow-hidden bg-carbon md:aspect-[21/7]"><Photo img={r.imagen} alt={r.imagen.alt ?? `Rubro ${r.nombre}`} fill sizes="(min-width:1280px) 1200px, 100vw" priority={idx === 0} /></div>}
             <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
               <div className="min-w-0">
-                <h2 id={`h-${r.id}`} className="display text-[1.85rem] min-[400px]:text-4xl md:text-6xl">{r.nombre}</h2>
+                <h2 id={`h-${r.id}`} className="display text-[clamp(1.5rem,8vw,2.25rem)] min-[400px]:text-4xl md:text-4xl lg:text-5xl xl:text-6xl">{r.nombre}</h2>
                 <p className="mt-2 max-w-xl text-muted">{r.descripcion} Consultanos por {r.slug === "tromen" ? r.nombre : r.nombre.split(" / ")[0].toLowerCase()} en Gastaldi, Ruta 7 km 98, San Andrés de Giles.</p>
                 <p className="mt-2 max-w-xl text-sm font-semibold text-brand-dark">El precio depende de la cantidad y del lugar de entrega. Consultanos y te cotizamos al momento.</p>
               </div>
