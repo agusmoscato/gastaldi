@@ -9,6 +9,9 @@ media-raw/**
 !media-raw/**/.gitkeep
 
 public_html.zip
+public_html-staging.zip
+public_html-staging
+gastaldi-private-staging
 out
 tests/.tmp
 gastaldi-private

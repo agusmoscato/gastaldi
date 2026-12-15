@@ -194,6 +194,8 @@ function g_mail_html(string $title, array $rows, array $meta): string {
 function g_handle(string $kind, array $spec, callable $subjectFn, string $title): never {
   g_boot();
   $c = g_config();
+  // Build de prueba (marcador staging.flag junto a este archivo): nunca escribe al cliente; usa mail_to_staging o no envía.
+  if (is_file(__DIR__ . '/staging.flag')) $c['mail_to'] = (string)($c['mail_to_staging'] ?? '');
   if (empty($c['hmac_secret']) || empty($c['mail_to']) || empty($c['mail_from'])) {
     g_log('config.php no encontrado o incompleto'); g_out(500, ['ok' => false, 'errors' => ['_' => 'No pudimos procesar el envío. Escribinos por WhatsApp.']]);
   }

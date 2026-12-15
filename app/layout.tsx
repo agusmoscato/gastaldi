@@ -10,6 +10,7 @@ import { siteConfig as s } from "@/content/site.config";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { WhatsAppFloat } from "@/components/WhatsAppFloat";
+import { STAGING } from "@/lib/staging";
 
 const display = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-display", display: "swap" }); // semi-extendida (wdth 112) a peso 800: acompaña al logo extendido
 const sans = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
@@ -21,7 +22,8 @@ export const metadata: Metadata = {
   openGraph: { type: "website", locale: "es_AR", siteName: s.nombre, title: `${s.nombre} | ${s.lema}`, description: s.descripcion, images: [{ url: OG_IMAGE, width: 1200, height: 630 }] },
   twitter: { card: "summary_large_image", images: [OG_IMAGE] },
   icons: { icon: media.favicon ?? "/brand/favicon.svg", apple: media.appleTouch ?? undefined },
-  ...(s.searchConsoleVerification ? { verification: { google: s.searchConsoleVerification } } : {}),
+  ...(STAGING ? { robots: { index: false, follow: false } } : {}),
+  ...(s.searchConsoleVerification && !STAGING ? { verification: { google: s.searchConsoleVerification } } : {}),
 };
 export const viewport: Viewport = { themeColor: "#16181a", width: "device-width", initialScale: 1 };
 
@@ -51,10 +53,11 @@ const jsonLd = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const ga = process.env.NEXT_PUBLIC_GA_ID;
+  const ga = STAGING ? undefined : process.env.NEXT_PUBLIC_GA_ID;
   return (
     <html lang="es-AR" className={`${display.variable} ${sans.variable}`}>
       <body>
+        {STAGING && <div role="note" className="bg-[#fde68a] px-3 py-1 text-center text-xs font-semibold text-[#111]">Versión de prueba · no es la web publicada</div>}
         <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[60] focus:bg-white focus:p-3 focus:font-bold">Saltar al contenido</a>
         <Header />
         <main id="contenido">{children}</main>

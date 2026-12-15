@@ -9,6 +9,7 @@
     "lint": "tsc --noEmit",
     "media": "node scripts/media.mjs",
     "build:hostinger": "node scripts/pack.mjs",
+    "build:staging": "node scripts/pack.mjs --staging",
     "prebuild": "node scripts/gen-php-data.mjs",
     "test:e2e": "node tests/run.mjs",
     "audit:prod": "npm audit --audit-level=high"

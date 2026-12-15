@@ -13,6 +13,7 @@
  */
 return [
   'mail_to'     => 'ventas@egastaldi.com.ar',   // TODO: confirmar casilla de destino con el cliente
+  'mail_to_staging' => '',                       // SOLO build de prueba: casilla que recibe los mails en vez de mail_to
   'mail_from'   => 'web@egastaldi.com.ar',      // Casilla DEL DOMINIO (crearla en hPanel > Correos)
   'from_name'   => 'Web Gastaldi',
   'site_name'   => 'Gastaldi Campo y Construcción',
