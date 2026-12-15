@@ -1,3 +1,9 @@
+/*
+ * TODO VALIDAR CON EL CLIENTE antes de publicar (ver PENDIENTES.md):
+ *  - Historia de Nosotros (1970, Enrique Humberto Gastaldi, ampliaciones 1980 y 2010).
+ *  - "Zona de entrega" y el punto "Entrega en obra": no están confirmados.
+ *  - Molduras y aberturas no tienen material propio: pedir tomas a la productora.
+ */
 /**
  * ÚNICA fuente de datos de contacto. Cambiá acá y se actualiza todo el sitio.
  */
@@ -32,7 +38,7 @@ export const siteConfig = {
   horarios: {
     /** Poner true cuando el cliente confirme los días: recién ahí se publican los horarios en los datos estructurados. */
     confirmados: false,
-    // TODO: confirmar días de atención (¿lunes a viernes? ¿sábados?). El sitio viejo dice "Lun a Vie".
+    // TODO: confirmar días de atención con el cliente (¿lunes a viernes? ¿sábados?). Mientras `confirmados` sea false NO se muestran los días en el sitio ni en los datos estructurados.
     dias: "Lunes a viernes",
     tramos: ["7:30 a 12:00", "13:30 a 18:00"],
     // Para datos estructurados (schema.org)
@@ -65,7 +71,7 @@ export const siteConfig = {
     hasta: "2027-01-15",
   },
   /** true si el logo que se cargue ya incluye el nombre (entonces no se repite el texto al lado). */
-  logoIncluyeNombre: false,
+  logoIncluyeNombre: true,
 } as const;
 
 export type SiteConfig = typeof siteConfig;

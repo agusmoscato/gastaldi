@@ -1,4 +1,5 @@
 import type { Img } from "@/content/media";
+import { IMG_POS } from "@/content/media-pos";
 
 /** Foto optimizada (AVIF/WebP responsive). Con `fill` ocupa el contenedor (relative). */
 export function Photo({ img, alt, sizes = "100vw", priority = false, fill = false, className = "" }: { img: Img; alt: string; sizes?: string; priority?: boolean; fill?: boolean; className?: string }) {
@@ -13,6 +14,7 @@ export function Photo({ img, alt, sizes = "100vw", priority = false, fill = fals
         src={`${img.base}-${largest}.webp`} alt={alt} width={img.w} height={img.h}
         loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : undefined} decoding="async"
         className={fill ? `absolute inset-0 size-full object-cover ${className}` : className}
+        style={IMG_POS[img.base] ? { objectPosition: IMG_POS[img.base] } : undefined}
       />
     </picture>
   );

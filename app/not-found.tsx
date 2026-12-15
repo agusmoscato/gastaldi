@@ -10,8 +10,8 @@ export default function NotFound() {
     <>
       <section className="on-dark hatch bg-carbon text-white">
         <div className="mx-auto max-w-7xl px-4 py-14 md:px-8 md:py-24">
-          <p className="display text-8xl text-arena md:text-[10rem]" aria-hidden="true">404</p>
-          <h1 className="display text-5xl md:text-7xl">Esta página no existe</h1>
+          <p className="display text-7xl text-arena md:text-[8rem]" aria-hidden="true">404</p>
+          <h1 className="display text-[2.3rem] min-[400px]:text-5xl md:text-7xl">Esta página no existe</h1>
           <p className="mt-4 max-w-xl text-lg text-white/75">Puede que el link haya cambiado. Buscá el rubro que necesitás o escribinos y te ayudamos.</p>
         </div>
       </section>

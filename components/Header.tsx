@@ -40,8 +40,8 @@ export function Header() {
     <header className={`hdr on-dark sticky top-0 z-40 text-white ${scrolled ? "scrolled" : ""}`}>
       <div className="hdr-in mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 md:h-20 md:px-8">
         <Link href="/" className="flex min-w-0 items-center gap-3" aria-label={`${siteConfig.nombre} - Inicio`}>
-          <BrandMark />
-          {!(media.logo && siteConfig.logoIncluyeNombre) && <span translate="no" className="display text-xl leading-none md:text-2xl">Gastaldi<span className="block text-[0.56em] font-semibold tracking-[0.08em] text-arena sm:text-[0.62em] sm:tracking-[0.12em]">Campo y Construcción</span></span>}
+          <BrandMark height={40} onDark compact />
+          {(!(media.logo && siteConfig.logoIncluyeNombre) || media.isotipo) && <span translate="no" className="display text-xl leading-none sm:hidden">Gastaldi<span className="block text-[0.56em] font-semibold tracking-[0.08em] text-arena sm:text-[0.62em] sm:tracking-[0.12em]">Campo y Construcción</span></span>}
         </Link>
         <nav aria-label="Principal" className="hidden items-center gap-8 lg:flex">
           {NAV.map((n) => (

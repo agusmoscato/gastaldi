@@ -12,9 +12,12 @@ export type Media = {
   favicon: string | null;
   appleTouch: string | null;
   og: string | null;
+  logoBlanco?: string;
+  isotipoBlanco?: string;
+  isotipo?: { src: string; w: number; h: number };
   hero: VidPair;
   local: VidPair;
-  fotos: Record<"local" | "deposito" | "equipo" | "galeria" | "dron", Img[]>;
+  fotos: Record<"local" | "deposito" | "equipo" | "galeria" | "dron" | "contacto" | "cta" | "laser", Img[]>;
   rubros: Record<string, Img>;
   productos: Record<string, Img>;
 };

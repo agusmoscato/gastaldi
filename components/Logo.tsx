@@ -10,10 +10,23 @@ export function LogoMark({ size = 44 }: { size?: number }) {
   );
 }
 
-/** Logo real si existe en media-raw/logo, si no el placeholder. */
-export function BrandMark({ height = 44 }: { height?: number }) {
+/**
+ * Logo real si existe en media-raw/logo, si no el placeholder.
+ * onDark: versión blanca (header y footer son oscuros). compact: en pantallas angostas muestra solo el isotipo.
+ */
+export function BrandMark({ height = 44, onDark = false, compact = false }: { height?: number; onDark?: boolean; compact?: boolean }) {
   const l = media.logo;
   if (!l) return <LogoMark size={height} />;
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={l.src} alt="" width={Math.round((height * l.w) / l.h)} height={height} style={{ height, width: "auto" }} />;
+  const full = onDark && media.logoBlanco ? media.logoBlanco : l.src;
+  const iso = onDark ? media.isotipoBlanco : media.isotipo?.src;
+  const w = Math.round((height * l.w) / l.h);
+  /* eslint-disable @next/next/no-img-element */
+  if (compact && iso && media.isotipo) {
+    const iw = Math.round((height * media.isotipo.w) / media.isotipo.h);
+    return (<>
+      <img src={iso} alt="" width={iw} height={height} style={{ height, width: "auto" }} className="sm:hidden" />
+      <img src={full} alt="" width={w} height={height} style={{ height, width: "auto" }} className="hidden sm:block" />
+    </>);
+  }
+  return <img src={full} alt="" width={w} height={height} style={{ height, width: "auto" }} />;
 }

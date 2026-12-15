@@ -16,7 +16,7 @@ export default function Productos() {
       <JsonLd data={{ "@context": "https://schema.org", "@type": "ItemList", name: "Rubros de Gastaldi Campo y Construcción", itemListElement: [...rubros].sort((a, b) => a.orden - b.orden).map((r) => ({ "@type": "ListItem", position: r.orden, name: r.nombre, url: abs(`/productos/#${r.slug}`) })) }} />
       <section className="on-dark hatch bg-carbon text-white">
         <div className="mx-auto max-w-7xl px-4 py-14 md:px-8 md:py-20">
-          <h1 className="display text-6xl md:text-9xl">Productos</h1>
+          <h1 className="display text-[2.3rem] min-[400px]:text-5xl md:text-7xl">Productos</h1>
           <p className="mt-4 max-w-2xl text-lg text-white/75">Elegí el rubro y consultanos por WhatsApp.</p>
           <p className="mt-6 max-w-2xl border-l-4 border-brand bg-white/10 p-4 text-lg font-semibold">Los precios dependen de la cantidad y del lugar de entrega. Consultanos por WhatsApp y te cotizamos al momento.</p>
         </div>

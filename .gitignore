@@ -4,9 +4,9 @@ node_modules
 .env.local
 .agents
 next-env.d.ts
-media-raw/*
-!media-raw/**/.gitkeep
+media-raw/**
 !media-raw/**/
+!media-raw/**/.gitkeep
 
 public_html.zip
 out

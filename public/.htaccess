@@ -84,7 +84,7 @@ ErrorDocument 403 /404.html
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "SAMEORIGIN"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
-  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
   Header always set Cross-Origin-Opener-Policy "same-origin"
   # CSP: sitio propio + Google Analytics/Tag Manager + embed de Google Maps + Turnstile (opcional).
   # 'unsafe-inline' en script-src: Next.js exporta scripts inline de hidratación (ver README).

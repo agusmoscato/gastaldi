@@ -1,17 +1,536 @@
 {
-  "logo": null,
-  "favicon": null,
-  "appleTouch": null,
-  "og": null,
-  "hero": {},
-  "local": {},
-  "fotos": {
-    "local": [],
-    "deposito": [],
-    "equipo": [],
-    "galeria": [],
-    "dron": []
+  "logo": {
+    "src": "/brand/logo.svg",
+    "w": 2511,
+    "h": 750,
+    "tipo": "svg"
   },
-  "rubros": {},
-  "productos": {}
+  "favicon": "/brand/favicon.png",
+  "appleTouch": "/brand/apple-touch-icon.png",
+  "og": "/brand/og-image.jpg",
+  "hero": {
+    "desktop": {
+      "mp4": "/media/video-hero/hero-desktop.mp4",
+      "webm": "/media/video-hero/hero-desktop.webm",
+      "posterAvif": "/media/video-hero/hero-desktop-poster.avif",
+      "posterWebp": "/media/video-hero/hero-desktop-poster.webp",
+      "w": 1920,
+      "h": 1080
+    },
+    "mobile": {
+      "mp4": "/media/video-hero/hero-mobile.mp4",
+      "webm": "/media/video-hero/hero-mobile.webm",
+      "posterAvif": "/media/video-hero/hero-mobile-poster.avif",
+      "posterWebp": "/media/video-hero/hero-mobile-poster.webp",
+      "w": 1080,
+      "h": 1920
+    }
+  },
+  "local": {
+    "desktop": {
+      "mp4": "/media/video-local/local-desktop.mp4",
+      "webm": "/media/video-local/local-desktop.webm",
+      "posterAvif": "/media/video-local/local-desktop-poster.avif",
+      "posterWebp": "/media/video-local/local-desktop-poster.webp",
+      "w": 1920,
+      "h": 1080
+    },
+    "mobile": {
+      "mp4": "/media/video-local/local-mobile.mp4",
+      "webm": "/media/video-local/local-mobile.webm",
+      "posterAvif": "/media/video-local/local-mobile-poster.avif",
+      "posterWebp": "/media/video-local/local-mobile-poster.webp",
+      "w": 1080,
+      "h": 1922
+    }
+  },
+  "fotos": {
+    "local": [
+      {
+        "base": "/media/local/fachada-lateral",
+        "w": 1920,
+        "h": 1080,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Fachada del local de Gastaldi con carteles de marcas y cielo celeste"
+      }
+    ],
+    "deposito": [
+      {
+        "base": "/media/deposito/galpon-puente-grua",
+        "w": 1920,
+        "h": 1080,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Galpón de chapas con puente grúa naranja y perfiles apilados"
+      }
+    ],
+    "equipo": [
+      {
+        "base": "/media/equipo/equipo-galpon",
+        "w": 1920,
+        "h": 1080,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Integrante del equipo de Gastaldi en el galpón de perfiles"
+      },
+      {
+        "base": "/media/equipo/equipo-maderas",
+        "w": 1920,
+        "h": 1080,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Dos integrantes del equipo preparando listones de madera en el taller"
+      },
+      {
+        "base": "/media/equipo/equipo-showroom",
+        "w": 1920,
+        "h": 1080,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Integrante del equipo de Gastaldi caminando por el pasillo del showroom"
+      }
+    ],
+    "galeria": [
+      {
+        "base": "/media/galeria/g01-aerea-patio",
+        "w": 1920,
+        "h": 2560,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Camión con bolsones y autoelevadores frente al galpón arqueado, vista aérea"
+      },
+      {
+        "base": "/media/galeria/g02-fachada-cartel",
+        "w": 1920,
+        "h": 1080,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Fachada verde de Gastaldi con el cartel y el frente vidriado"
+      },
+      {
+        "base": "/media/galeria/g03-showroom-amplio",
+        "w": 1920,
+        "h": 1080,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Showroom de Gastaldi con exhibidores de grifería y estructura verde"
+      },
+      {
+        "base": "/media/galeria/g04-camion-v",
+        "w": 1613,
+        "h": 2160,
+        "widths": [
+          640,
+          1280,
+          1613
+        ],
+        "alt": "Cabina del camión de Gastaldi dentro del galpón de chapas"
+      },
+      {
+        "base": "/media/galeria/g05-showroom-cerro",
+        "w": 1920,
+        "h": 1080,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Exhibidores de porcelanato y grifería en el showroom"
+      },
+      {
+        "base": "/media/galeria/g06-puente-grua",
+        "w": 1920,
+        "h": 1213,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Operario guiando perfiles galvanizados colgados del puente grúa naranja"
+      },
+      {
+        "base": "/media/galeria/g07-johnson-v",
+        "w": 1613,
+        "h": 2160,
+        "widths": [
+          640,
+          1280,
+          1613
+        ],
+        "alt": "Exhibidor de piletas de acero inoxidable en el showroom"
+      },
+      {
+        "base": "/media/galeria/g08-ladrillos",
+        "w": 1920,
+        "h": 1080,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Pallets de ladrillos cerámicos apilados frente al galpón"
+      },
+      {
+        "base": "/media/galeria/g09-aerea-v",
+        "w": 1080,
+        "h": 1920,
+        "widths": [
+          640,
+          1080
+        ],
+        "alt": "Vista aérea vertical de los galpones y el patio de Gastaldi desde el campo, con camiones y pallets"
+      },
+      {
+        "base": "/media/galeria/g10-mallas",
+        "w": 1920,
+        "h": 1080,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Paños de malla electrosoldada apilados"
+      },
+      {
+        "base": "/media/galeria/g11-camion-galpon",
+        "w": 1920,
+        "h": 1080,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Camión de Gastaldi cargado con bolsones saliendo del galpón"
+      },
+      {
+        "base": "/media/galeria/g12-maderas-v",
+        "w": 1613,
+        "h": 2160,
+        "widths": [
+          640,
+          1280,
+          1613
+        ],
+        "alt": "Pilas de madera nativa en el depósito con autoelevador al fondo"
+      },
+      {
+        "base": "/media/galeria/g13-sanitarios-stock",
+        "w": 1920,
+        "h": 1080,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Estantes de sanitarios en el galpón de stock"
+      },
+      {
+        "base": "/media/galeria/g14-showroom-ferrum",
+        "w": 1920,
+        "h": 1080,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Exhibidor con sanitarios y listones de madera en el showroom"
+      },
+      {
+        "base": "/media/galeria/g15-bolsones",
+        "w": 1920,
+        "h": 1080,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Fila de bolsones de arena con el logo de Gastaldi"
+      }
+    ],
+    "dron": [
+      {
+        "base": "/media/dron/dron-01-predio",
+        "w": 1920,
+        "h": 1440,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Vista aérea del predio de Gastaldi con la fachada, los galpones y la Ruta 7"
+      },
+      {
+        "base": "/media/dron/dron-02-galpones",
+        "w": 1920,
+        "h": 2560,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Vista aérea del frente y los galpones de Gastaldi rodeados de campo"
+      },
+      {
+        "base": "/media/dron/dron-03-playon",
+        "w": 1920,
+        "h": 2560,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Vista aérea vertical del frente de Gastaldi, el playón y los galpones"
+      }
+    ],
+    "contacto": [
+      {
+        "base": "/media/contacto/entrada-frente",
+        "w": 1920,
+        "h": 1080,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Entrada vidriada del local de Gastaldi sobre la Ruta 7, vista de frente"
+      }
+    ],
+    "cta": [
+      {
+        "base": "/media/cta/cta-aerea",
+        "w": 1920,
+        "h": 1440,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Vista aérea del frente de Gastaldi y los galpones"
+      }
+    ],
+    "laser": [
+      {
+        "base": "/media/laser/laser-chapa",
+        "w": 1920,
+        "h": 1080,
+        "widths": [
+          640,
+          1280,
+          1920
+        ],
+        "alt": "Paneles decorativos de chapa calada con diseños geométricos en el showroom de Gastaldi"
+      }
+    ]
+  },
+  "rubros": {
+    "aberturas": {
+      "base": "/media/rubros/aberturas",
+      "w": 1920,
+      "h": 1080,
+      "widths": [
+        640,
+        1280,
+        1920
+      ],
+      "alt": "Panel del showroom con marcos negros de aberturas y espejos redondos junto a un calado decorativo"
+    },
+    "aislantes": {
+      "base": "/media/rubros/aislantes",
+      "w": 1920,
+      "h": 1080,
+      "widths": [
+        640,
+        1280,
+        1920
+      ],
+      "alt": "Rollos de lana de vidrio apilados en el galpón de aislantes"
+    },
+    "chapas": {
+      "base": "/media/rubros/chapas",
+      "w": 1920,
+      "h": 1080,
+      "widths": [
+        640,
+        1280,
+        1920
+      ],
+      "alt": "Chapas acanaladas apiladas en el galpón con puente grúa"
+    },
+    "construccion-en-seco": {
+      "base": "/media/rubros/construccion-en-seco",
+      "w": 1920,
+      "h": 1080,
+      "widths": [
+        640,
+        1280,
+        1920
+      ],
+      "alt": "Pilas de placas de roca de yeso y Plycem en el galpón de construcción en seco"
+    },
+    "corralon-de-materiales": {
+      "base": "/media/rubros/corralon-de-materiales",
+      "w": 1920,
+      "h": 1080,
+      "widths": [
+        640,
+        1280,
+        1920
+      ],
+      "alt": "Bolsones de piedra con el logo de Gastaldi en el patio del corralón"
+    },
+    "griferias": {
+      "base": "/media/rubros/griferias",
+      "w": 1920,
+      "h": 1080,
+      "widths": [
+        640,
+        1280,
+        1920
+      ],
+      "alt": "Exhibidor de griferías y duchas junto a muestras de revestimientos en el showroom"
+    },
+    "hierros-y-mallas": {
+      "base": "/media/rubros/hierros-y-mallas",
+      "w": 1920,
+      "h": 1080,
+      "widths": [
+        640,
+        1280,
+        1920
+      ],
+      "alt": "Caños estructurales y hierros Ángulo apilados con etiquetas en el galpón de metales"
+    },
+    "maderas": {
+      "base": "/media/rubros/maderas",
+      "w": 1920,
+      "h": 1080,
+      "widths": [
+        640,
+        1280,
+        1920
+      ],
+      "alt": "Estantería de tableros fenólicos y OSB de colores en el depósito de maderas"
+    },
+    "melamina": {
+      "base": "/media/rubros/melamina",
+      "w": 1920,
+      "h": 1080,
+      "widths": [
+        640,
+        1280,
+        1920
+      ],
+      "alt": "Escuadradora con tablero de melamina en el taller de maderas"
+    },
+    "molduras-y-terminaciones": {
+      "base": "/media/rubros/molduras-y-terminaciones",
+      "w": 1920,
+      "h": 1080,
+      "widths": [
+        640,
+        1280,
+        1920
+      ],
+      "alt": "Tablas y listones de madera estacionada apilados en estantes del depósito, base de molduras y terminaciones"
+    },
+    "perfileria": {
+      "base": "/media/rubros/perfileria",
+      "w": 1920,
+      "h": 1080,
+      "widths": [
+        640,
+        1280,
+        1920
+      ],
+      "alt": "Estantería con caños y perfiles de acero de distintos largos en el galpón de Gastaldi"
+    },
+    "pisos": {
+      "base": "/media/rubros/pisos",
+      "w": 1920,
+      "h": 1080,
+      "widths": [
+        640,
+        1280,
+        1920
+      ],
+      "alt": "Paneles de pisos símil madera y cemento en el showroom"
+    },
+    "plomeria": {
+      "base": "/media/rubros/plomeria",
+      "w": 1920,
+      "h": 1080,
+      "widths": [
+        640,
+        1280,
+        1920
+      ],
+      "alt": "Caños de plomería negros y grises colgados en estantes del galpón"
+    },
+    "porcelanatos-y-ceramicas": {
+      "base": "/media/rubros/porcelanatos-y-ceramicas",
+      "w": 1920,
+      "h": 1080,
+      "widths": [
+        640,
+        1280,
+        1920
+      ],
+      "alt": "Exhibidor de porcelanatos y cerámicas con grifería en el showroom"
+    },
+    "sanitarios": {
+      "base": "/media/rubros/sanitarios",
+      "w": 1920,
+      "h": 1080,
+      "widths": [
+        640,
+        1280,
+        1920
+      ],
+      "alt": "Bachas y sanitarios blancos sobre mesada con listones de madera en el showroom"
+    },
+    "tromen": {
+      "base": "/media/rubros/tromen",
+      "w": 1920,
+      "h": 1080,
+      "widths": [
+        640,
+        1280,
+        1920
+      ],
+      "alt": "Salón de estufas y salamandras Tromen con vigas de madera"
+    }
+  },
+  "productos": {},
+  "isotipo": {
+    "src": "/brand/isotipo.svg",
+    "w": 200,
+    "h": 270
+  },
+  "isotipoBlanco": "/brand/isotipo-blanco.svg",
+  "logoBlanco": "/brand/logo-blanco.svg"
 }

@@ -1,1 +1,6 @@
-/* Sin logo en media-raw/logo: se usa el verde por defecto de globals.css. */
+/* Generado por npm run media desde el logo. No editar a mano. */
+:root {
+  --color-brand: #027336;
+  --color-brand-dark: #014f25;
+  --color-brand-ink: #011d0e;
+}

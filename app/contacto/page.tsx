@@ -1,3 +1,5 @@
+import { Photo } from "@/components/Photo";
+import { media } from "@/content/media";
 import type { Metadata } from "next";
 import { siteConfig as s } from "@/content/site.config";
 import { ContactForm } from "@/components/ContactForm";
@@ -16,14 +18,14 @@ export default function Contacto() {
       <JsonLd data={breadcrumb([["Inicio", "/"], ["Contacto", "/contacto/"]])} />
       <JsonLd data={{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }} />
       <section className="on-dark hatch bg-carbon text-white">
-        <div className="mx-auto max-w-7xl px-4 py-14 md:px-8 md:py-20"><h1 className="display text-6xl md:text-9xl">Contacto</h1></div>
+        <div className="mx-auto max-w-7xl px-4 py-14 md:px-8 md:py-20"><h1 className="display text-[2.3rem] min-[400px]:text-5xl md:text-7xl">Contacto</h1></div>
       </section>
       <section className="mx-auto grid grid-cols-1 max-w-7xl gap-12 px-4 py-16 md:px-8 lg:grid-cols-2 lg:py-24">
         <div className="space-y-8">
           <div>
             <h2 className="display text-4xl">El local</h2>
             <address className="mt-2 text-lg not-italic">{d.calle}<br />{d.localidad}, {d.provincia}</address>
-            <p className="mt-3"><strong>{s.horarios.dias}</strong><br />{s.horarios.tramos.join(" y ")} hs</p>
+            <p className="mt-3">{s.horarios.confirmados && <><strong>{s.horarios.dias}</strong><br /></>}{s.horarios.tramos.join(" y ")} hs</p>
             <a href={d.mapsUrl} target="_blank" rel="noopener noreferrer" className="btn btn-dark mt-4"><PinIcon className="size-5" />Cómo llegar</a>
           </div>
           <div>
@@ -40,6 +42,7 @@ export default function Contacto() {
               {s.redes.facebook && <li><a className="inline-flex min-h-11 items-center gap-2 underline underline-offset-4" href={s.redes.facebook} target="_blank" rel="noopener noreferrer"><FacebookIcon className="size-5" />Facebook</a></li>}
             </ul>
           </div>
+          {media.fotos.contacto[0] && <div className="relative aspect-[16/9] overflow-hidden bg-carbon"><Photo img={media.fotos.contacto[0]} alt={media.fotos.contacto[0].alt ?? "Frente del local de Gastaldi"} fill sizes="(min-width:1024px) 50vw, 100vw" /></div>}
           <div className="aspect-[16/10] bg-arena">
             <iframe title="Mapa: ubicación de Gastaldi" src={d.mapsEmbed} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="size-full border-0" />
           </div>
@@ -51,7 +54,7 @@ export default function Contacto() {
       </section>
       <section aria-labelledby="faq" className="bg-arena py-16 md:py-24">
         <div className="mx-auto max-w-4xl px-4 md:px-8">
-          <h2 id="faq" className="display text-5xl md:text-6xl">Preguntas frecuentes</h2>
+          <h2 id="faq" className="display text-[1.85rem] min-[400px]:text-4xl md:text-6xl">Preguntas frecuentes</h2>
           <div className="mt-8 border-t-4 border-carbon">
             {faqs.map((f) => (
               <details key={f.q} className="faq group border-b border-carbon/20">
