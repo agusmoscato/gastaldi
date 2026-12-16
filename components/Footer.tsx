@@ -45,7 +45,7 @@ export function Footer() {
         </div>
       </div>
       <div className="border-t border-white/10 px-4 py-4 text-center text-xs text-white/55">
-        © {new Date().getFullYear()} {s.nombre} · Sitio desarrollado por Moscode
+        © {new Date().getFullYear()} {s.nombre} · Sitio desarrollado por <a href="https://moscode.com.ar" target="_blank" rel="noopener" className="underline-offset-4 transition-colors hover:text-white hover:underline focus-visible:text-white focus-visible:underline">Moscode</a>
       </div>
     </footer>
   );

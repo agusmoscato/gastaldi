@@ -43,7 +43,7 @@ export function Gallery({ photos }: { photos: Img[] }) {
       <ul className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-4">
         {photos.map((p, idx) => (
           <li key={p.base}>
-            <button type="button" ref={(el) => { thumbs.current[idx] = el; }} onClick={() => open(idx)} aria-label={`Ampliar foto ${idx + 1} de ${n}: ${p.alt ?? "foto"}`} className="card group relative block aspect-[4/3] w-full overflow-hidden bg-carbon-2">
+            <button type="button" ref={(el) => { thumbs.current[idx] = el; }} onClick={() => open(idx)} aria-label={`Ampliar foto ${idx + 1} de ${n}: ${p.alt ?? "foto"}`} data-fx="zoom" className="card group relative block aspect-[4/3] w-full overflow-hidden bg-carbon-2">
               <Photo img={p} alt={p.alt ?? ""} fill sizes="(min-width:768px) 33vw, 50vw" className="card-img" />
             </button>
           </li>

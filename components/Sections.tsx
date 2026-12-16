@@ -13,6 +13,7 @@ import { Reveal } from "./Reveal";
 import { Media } from "./Placeholder";
 import { AdviceIcon, ArrowIcon, BoxIcon, CalendarIcon, ChatIcon, GridIcon, PinIcon, TruckIcon, VolumeIcon, WarehouseIcon } from "./Icons";
 import { HeroWatch } from "./HeroWatch";
+import { Window } from "./Window";
 import Image from "next/image";
 import { HeroVideo } from "./HeroVideo";
 import { ScrollCue } from "./ScrollCue";
@@ -24,7 +25,7 @@ const TITULO = "Todo para el campo y la construcción".split(" ");
 export function SectionTitle({ children, sub, dark }: { children: React.ReactNode; sub?: string; dark?: boolean }) {
   return (
     <div className="mb-10 max-w-3xl md:mb-14">
-      <h2 className="display text-[1.85rem] min-[400px]:text-4xl md:text-6xl">{children}</h2>
+      <h2 data-fx="title" className="display text-[1.85rem] min-[400px]:text-4xl md:text-6xl">{children}</h2>
       {sub && <p className={`mt-4 text-lg ${dark ? "text-white/75" : "text-muted"}`}>{sub}</p>}
     </div>
   );
@@ -40,7 +41,7 @@ export function Hero() {
       <div className="absolute inset-0 -z-10 bg-carbon/10" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-carbon/90 via-carbon/50 via-40% to-transparent to-70% md:hidden" />
       <div className="absolute inset-0 -z-10 hidden bg-[radial-gradient(ellipse_75%_92%_at_15%_84%,rgb(17_17_17/0.85),rgb(17_17_17/0.45)_55%,transparent_80%)] md:block" />
-      <div className={`${wrap} flex min-h-[calc(100svh-8.5rem)] flex-col justify-end pb-7 pt-16 md:min-h-[calc(100svh-5rem)] md:pb-20 md:pt-24`}>
+      <div className={`hero-copy ${wrap} flex min-h-[calc(100svh-8.5rem)] flex-col justify-end pb-7 pt-16 md:min-h-[calc(100svh-5rem)] md:pb-20 md:pt-24`}>
         <p className="hero-in mb-3 inline-flex items-center gap-2 text-[13px] font-semibold tracking-wide text-arena [text-shadow:0_1px_10px_rgb(0_0_0/.7)] md:mb-5 md:text-sm" style={{ "--d": "50ms" } as React.CSSProperties}><PinIcon className="size-4 shrink-0 md:size-5" />Ruta 7 km 98 · San Andrés de Giles</p>
         <h1 className="display max-w-6xl text-[clamp(1.5rem,8.2vw,2.3rem)] sm:text-6xl lg:text-8xl">{TITULO.map((w, i) => (<span key={i}><span className="w" style={{ "--i": i } as React.CSSProperties}>{w}</span>{" "}</span>))}</h1>
         <p className="hero-in mt-4 max-w-xl text-base text-white/85 md:mt-6 md:text-xl" style={{ "--d": "650ms" } as React.CSSProperties}>Corralón de materiales con todo en un solo lugar. Consultá disponibilidad y precio por WhatsApp.</p>
@@ -59,7 +60,7 @@ export function Franja() {
   const items: [React.ReactNode, string, string][] = [
     [<GridIcon key="g" className="size-7" />, `${rubros.length} rubros`, "en un solo lugar"],
     [<WarehouseIcon key="w" className="size-7" />, "Depósito propio", "con stock"],
-    [<ChatIcon key="c" className="size-7" />, "Atención por WhatsApp", "dos líneas"],
+    [<ChatIcon key="c" className="size-7" />, "WhatsApp", "dos líneas de atención"],
     [<PinIcon key="p" className="size-7" />, "Ruta 7 km 98", "San Andrés de Giles"],
     ...(s.mostrarDesde1970 ? [[<CalendarIcon key="y" className="size-7" />, "Desde 1970", "empresa familiar"] as [React.ReactNode, string, string]] : []),
   ];
@@ -69,7 +70,7 @@ export function Franja() {
         {items.map(([ic, t, d]) => (
           <li key={t} className="flex items-center gap-3">
             <span className="shrink-0 text-arena">{ic}</span>
-            <span className="min-w-0 leading-tight"><span className="display block text-[0.95rem] md:text-lg">{t}</span><span className="block text-xs text-white/70 md:text-sm">{d}</span></span>
+            <span className="min-w-0 leading-tight"><span className="display block text-[0.95rem] [text-wrap:balance] md:text-lg">{t}</span><span className="block text-xs text-white/70 md:text-sm">{d}</span></span>
           </li>
         ))}
       </ul>
@@ -109,12 +110,12 @@ export function LaserBlock() {
       <div className={`${wrap} grid grid-cols-1 gap-10 lg:grid-cols-[1.2fr_1fr] lg:items-center`}>
         <div>
           <p className="mb-3 text-sm font-bold tracking-widest text-arena">SERVICIO DESTACADO</p>
-          <h2 className="display text-[1.85rem] min-[400px]:text-4xl md:text-6xl">Corte láser de chapa</h2>
+          <h2 data-fx="title" className="display text-[1.85rem] min-[400px]:text-4xl md:text-6xl">Corte láser de chapa</h2>
           <p className="mt-6 max-w-xl text-lg text-white/85">Cortamos chapa laminada de todos los espesores, hasta 12 mm, según tu diseño y con material propio. Tenemos un catálogo de chapas decorativas como inspiración, pero hacemos lo que vos pidas.</p>
           <div className="mt-8"><WhatsAppButton mensaje={LASER_MSG} rubro="Corte láser" origen="laser" className="btn !min-h-14 bg-white text-carbon hover:bg-arena">Consultá tu diseño por WhatsApp</WhatsAppButton></div>
         </div>
         <div className="space-y-px">
-          {media.fotos.laser[0] && <div className="relative aspect-[16/10] overflow-hidden bg-carbon"><Photo img={media.fotos.laser[0]} alt={media.fotos.laser[0].alt ?? "Chapa decorativa calada"} fill sizes="(min-width:1024px) 40vw, 100vw" /></div>}
+          {media.fotos.laser[0] && <div data-fx="zoom" className="relative aspect-[16/10] overflow-hidden bg-carbon"><Photo img={media.fotos.laser[0]} alt={media.fotos.laser[0].alt ?? "Chapa decorativa calada"} fill sizes="(min-width:1024px) 40vw, 100vw" /></div>}
         <dl className="grid grid-cols-2 gap-px bg-white/20 text-center">
           {[["Hasta 12 mm", "de espesor"], ["Tu diseño", "o el de nuestro catálogo"], ["Material propio", "chapa laminada"], ["A medida", "cantidades a pedido"]].map(([t, d]) => (
             <div key={t} className="bg-brand-ink p-6"><dt className="display text-xl sm:text-2xl md:text-3xl">{t}</dt><dd className="mt-1 text-sm text-white/70">{d}</dd></div>
@@ -204,13 +205,25 @@ export function Ubicacion() {
 
 export function FinalCta() {
   const bg = media.fotos.cta[0] ?? media.fotos.dron[0];
+  const body = (
+    <div className={`${wrap} flex flex-col items-start gap-8 py-16 md:flex-row md:items-center md:justify-between md:py-24`}>
+      <h2 data-fx="title" className="display max-w-2xl text-[1.85rem] min-[400px]:text-4xl md:text-6xl">¿Qué necesitás para tu obra?</h2>
+      <WhatsAppButton origen="cta-final" className="btn !min-h-14 bg-white text-carbon hover:bg-arena">Consultar por WhatsApp</WhatsAppButton>
+    </div>
+  );
+  if (!bg) return <section className="on-dark hatch relative isolate overflow-hidden bg-brand text-white">{body}</section>;
+  return <section aria-label="Consultanos"><Window img={bg} overlay="bg-carbon/75">{body}</Window></section>;
+}
+
+/** Franja de transición con efecto ventana: solo una aérea del predio y la dirección (dato confirmado). */
+export function PredioBand() {
+  const bg = media.fotos.dron[0];
+  if (!bg) return null;
   return (
-    <section className={`on-dark relative isolate overflow-hidden text-white ${bg ? "bg-carbon" : "hatch bg-brand"}`}>
-      {bg && (<><Photo img={bg} alt="" fill sizes="100vw" className="-z-20" /><div className="absolute inset-0 -z-10 bg-carbon/75" /></>)}
-      <div className={`${wrap} flex flex-col items-start gap-8 py-16 md:flex-row md:items-center md:justify-between md:py-24`}>
-        <h2 className="display max-w-2xl text-[1.85rem] min-[400px]:text-4xl md:text-6xl">¿Qué necesitás para tu obra?</h2>
-        <WhatsAppButton origen="cta-final" className="btn !min-h-14 bg-white text-carbon hover:bg-arena">Consultar por WhatsApp</WhatsAppButton>
-      </div>
+    <section aria-label="Ubicación del predio">
+      <Window img={bg} alt="" overlay="bg-carbon/55" className="grid h-[55vh] min-h-[22rem] place-items-center">
+        <p className="display px-6 text-center text-[clamp(1.5rem,6.2vw,3.75rem)] [text-shadow:0_2px_24px_rgb(0_0_0/.55)]" data-fx="title">Ruta 7 km 98 · San Andrés de Giles</p>
+      </Window>
     </section>
   );
 }

@@ -11,6 +11,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { WhatsAppFloat } from "@/components/WhatsAppFloat";
 import { STAGING } from "@/lib/staging";
+import { ScrollFx } from "@/components/ScrollFx";
 
 const display = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-display", display: "swap" }); // semi-extendida (wdth 112) a peso 800: acompaña al logo extendido
 const sans = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
@@ -63,6 +64,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main id="contenido">{children}</main>
         <Footer />
         <WhatsAppFloat />
+        <ScrollFx />
         <JsonLd data={jsonLd} />
         {ga && (
           <>
