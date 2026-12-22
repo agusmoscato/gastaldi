@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const BASE = process.env.BASE, DATA = process.env.PANEL_DATA, ROOT = process.env.ROOT;
@@ -265,7 +265,7 @@ const EXPORT = join(DATA, "export");
 const doExport = () => { php(join(process.env.GASTALDI_PRIVATE, "app/cli/export-content.php"), EXPORT); return (f) => JSON.parse(readFileSync(join(EXPORT, f), "utf8")); };
 const seed = (f) => JSON.parse(readFileSync(join(ROOT, "content/data", f), "utf8"));
 const dbq = (q) => php("-r", `$d=new PDO('sqlite:${join(DATA, "panel.sqlite").replace(/\\/g, "/")}');echo $d->query(${JSON.stringify(q)})->fetchColumn();`);
-const sched = (over = {}) => { const f = {}; for (const d of ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"]) for (const k of ["a1", "c1", "a2", "c2"]) f[`dias[${d}][${k}]`] = ""; return { ...f, ...over }; };
+const sched = (over = {}) => { const f = { general: "7:30 a 12:00 y 13:30 a 18:00 hs" }; for (const d of ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"]) for (const k of ["a1", "c1", "a2", "c2"]) f[`dias[${d}][${k}]`] = ""; return { ...f, ...over }; };
 const section = async (c, sec, fields, page = "contacto") => {
   const r = await c.post(page, { section: sec, ...fields }, { from: page });
   if (r.status === 200) r.errs = [...r.text_.matchAll(/class="err"[^>]*>([^<]*)</g)].map((m) => m[1]);   // errores de campo, para diagnosticar sin volcar el HTML
@@ -410,4 +410,103 @@ test("etapa 3 · el empleado también edita contenido; CSRF y datos hostiles", a
   const html = (await s.req("/admin/?p=contacto")).text_; assert.doesNotMatch(html, /<script>alert/); assert.match(html, /&lt;script&gt;alert/);
   assert.equal((await s.req("/admin/?p=contacto", { method: "POST", form: { section: "aviso", texto: "x" } })).status, 403, "sin token CSRF");
   assert.match(await s.req("/admin/?p=historial").then((r) => r.text_), /Guardó cambios en/);
+});
+
+/* ===================== Correcciones de la etapa 3 ===================== */
+const staffClient = async () => { const c = new C(); const r = await c.login("emp3@gastaldi.test", "clave-del-empleado-3"); assert.equal(r.status, 303); return c; };
+const mailsTo = (to) => decodeMails().filter((m) => m.startsWith(to + " "));
+
+test("horario general: precargado, sin días no hay datos para Google, y la grilla tiene prioridad en el texto", async () => {
+  const c = await ownerClient();
+  await section(c, "horarios", sched());   // el test de horarios anterior dejó días cargados: se vacía la grilla
+  const base = doExport()("site.json").horarios;
+  assert.equal(base.general, "7:30 a 12:00 y 13:30 a 18:00 hs", "precargado con el horario confirmado");
+  assert.deepEqual(base.resumen, []); assert.deepEqual(base.schema, [], "sin días: nada de openingHoursSpecification");
+  assert.deepEqual(base.dias.flatMap((d) => d.tramos), [], "ningún día precargado");
+  let r = await section(c, "horarios", sched({ general: "x".repeat(81) })); assert.match(r.errs.join(), /demasiado largo \(máximo 80/);
+  assert.equal((await section(c, "horarios", sched({ general: "8:00 a 13:00 hs" }))).status, 303);
+  assert.equal(doExport()("site.json").horarios.general, "8:00 a 13:00 hs");
+  assert.match((await c.req("/admin/?p=contacto")).text_, /Se muestra el horario general:<\/strong> 8:00 a 13:00 hs/);
+  await section(c, "horarios", sched({ general: "7:30 a 12:00 y 13:30 a 18:00 hs" }));
+  assert.deepEqual(doExport()("site.json").horarios, base, "vuelve al estado original");
+});
+
+test("el build usa el horario general sin días y publica horarios para Google solo con días cargados", () => {
+  const html = readFileSync(join(ROOT, "out/contacto/index.html"), "utf8");
+  assert.match(html, /7:30 a 12:00 y 13:30 a 18:00 hs/); assert.doesNotMatch(html, /openingHoursSpecification/);
+  const tsx = readFileSync(join(ROOT, "components/Horarios.tsx"), "utf8");
+  assert.match(tsx, /siteConfig\.horarios\.general/);
+  assert.match(readFileSync(join(ROOT, "app/layout.tsx"), "utf8"), /s\.horarios\.schema\.length \? \{ openingHoursSpecification/);
+});
+
+test("permisos: el empleado no puede editar WhatsApp ni mails de destino (ni restaurarlos); ve los valores en solo lectura", async () => {
+  const s = await staffClient(); const html = (await s.req("/admin/?p=contacto")).text_;
+  for (const sec of ["whatsapp", "mails"]) {
+    assert.match(html, new RegExp(`id="${sec}"`)); assert.doesNotMatch(html, new RegExp(`name="section" value="${sec}"`), `${sec} sin formulario`);
+  }
+  assert.match(html, /Solo el dueño de la cuenta puede cambiar/); assert.match(html, /name="section" value="aviso"/, "el resto sí se edita");
+  const body = { "lineas[0][etiqueta]": "Hack", "lineas[0][visible]": "+54 9 11 1111-1111", "lineas[0][id]": "linea1", principal: "0", mensaje: "hola" };
+  assert.equal((await section(s, "whatsapp", body)).status, 403);
+  assert.equal((await section(s, "mails", { contacto: "robo@mal.test", mayoristas: "" })).status, 403);
+  assert.equal((await s.post("contacto", { section: "mails", action: "restore", version: "1" }, { from: "contacto" })).status, 403);
+  assert.equal((await s.req("/admin/?p=usuarios")).status, 403);
+  assert.notEqual(JSON.parse(dbq("SELECT value FROM content WHERE key='mails'") || "{}").contacto, "robo@mal.test");
+  assert.doesNotMatch(dbq("SELECT COUNT(*) FROM content_versions WHERE value LIKE '%Hack%'"), /[1-9]/);
+  const o = await ownerClient(); assert.match((await o.req("/admin/?p=contacto")).text_, /name="section" value="whatsapp"/, "el dueño sí");
+});
+
+test("avisos al dueño: cambios en mails y WhatsApp mandan qué cambió, quién y cuándo (también a la casilla anterior)", async () => {
+  const o = await ownerClient();
+  await section(o, "mails", { contacto: "viejo@gastaldi.test", mayoristas: "" });
+  const n0 = mailsTo("dueno@gastaldi.test").length, old0 = mailsTo("viejo@gastaldi.test").length;
+  assert.equal((await section(o, "mails", { contacto: "nuevo@gastaldi.test", mayoristas: "may@gastaldi.test" })).status, 303);
+  const m = mailsTo("dueno@gastaldi.test"); assert.equal(m.length, n0 + 1, "avisa al dueño");
+  const txt = m.at(-1); assert.match(txt, /Formulario de Contacto: de «viejo@gastaldi\.test» a «nuevo@gastaldi\.test»/); assert.match(txt, /Formulario de Mayoristas: de «casilla por defecto» a «may@gastaldi\.test»/);
+  assert.match(txt, /Quién: dueno@gastaldi\.test \(Dueño\)/); assert.match(txt, /Cuándo: \d+ \w+ \d{4}, \d\d:\d\d/);
+  assert.equal(mailsTo("viejo@gastaldi.test").length, old0 + 1, "avisa a la casilla anterior por si la cuenta fue vulnerada");
+  // sin cambios reales: no manda nada
+  const n1 = decodeMails().length; await section(o, "mails", { contacto: "nuevo@gastaldi.test", mayoristas: "may@gastaldi.test" }); assert.equal(decodeMails().length, n1);
+  // restaurar una versión también avisa
+  const vid = dbq("SELECT id FROM content_versions WHERE key='mails' ORDER BY id DESC LIMIT 1 OFFSET 1");
+  await o.post("contacto", { section: "mails", action: "restore", version: vid }, { from: "contacto" });
+  assert.match(decodeMails().at(-1), /se restauró una versión anterior/);
+  // WhatsApp
+  const w = (lines, principal = "0") => { const f = { principal, mensaje: "Hola, quiero hacer una consulta." }; lines.forEach((l, i) => { f[`lineas[${i}][etiqueta]`] = l[0]; f[`lineas[${i}][visible]`] = l[1]; f[`lineas[${i}][id]`] = l[2] ?? ""; }); return f; };
+  const base = [["Línea 1", "+54 9 2325 68-8268", "linea1"], ["Línea 2", "+54 9 2325 68-9568", "linea2"]];
+  const k0 = mailsTo("dueno@gastaldi.test").length;
+  await section(o, "whatsapp", w([...base, ["Ventas", "+54 9 11 5555-0000"]], "2"));
+  const wm = mailsTo("dueno@gastaldi.test"); assert.equal(wm.length, k0 + 1);
+  assert.match(wm.at(-1), /Se agregó la línea «Ventas» \(\+54 9 11 5555-0000\)/); assert.match(wm.at(-1), /Cambió la línea principal/);
+  await section(o, "whatsapp", w([["Línea 1", "+54 9 2325 68-1111", "linea1"], base[1]], "0"));
+  assert.match(mailsTo("dueno@gastaldi.test").at(-1), /La línea «Línea 1» cambió de número: \+54 9 2325 68-8268 → \+54 9 2325 68-1111/); assert.match(mailsTo("dueno@gastaldi.test").at(-1), /Se quitó la línea «Ventas»/);
+  await section(o, "whatsapp", w(base, "0")); await section(o, "mails", { contacto: "", mayoristas: "" });
+  // cambios que no son sensibles no avisan
+  const n2 = decodeMails().length; await section(o, "aviso", { activo: "1", texto: "Otro aviso", desde: "2027-03-01", hasta: "2027-03-02" }); assert.equal(decodeMails().length, n2);
+});
+
+test("staging: con staging.flag los formularios van SIEMPRE a mail_to_staging, aunque el panel tenga mails cargados", async () => {
+  const o = await ownerClient();
+  await section(o, "mails", { contacto: "real-contacto@gastaldi.test", mayoristas: "real-mayoristas@gastaldi.test" });
+  const flag = join(ROOT, "out/api/_lib/staging.flag");
+  const H = { "Content-Type": "application/json", Origin: new URL(BASE).origin, "x-forwarded-for": newIp() };
+  const send = async (ep, extra) => {
+    const t = await (await fetch(`${BASE}/api/token.php`, { headers: H })).json(); await new Promise((r) => setTimeout(r, 1200));
+    const body = ep === "contacto" ? { nombre: "Ana Pérez", telefono: "+54 9 2325 11-2233", email: "ana@example.com", rubro: "Chapas", mensaje: "Necesito 20 chapas acanaladas." } : { nombre: "Ana Pérez", empresa: "Constructora SA", telefono: "+54 9 2325 11-2233", email: "ana@example.com", localidad: "San Andrés de Giles", rubro: "Chapas", pedido: "Cotización por volumen de chapas." };
+    return fetch(`${BASE}/api/${ep}.php`, { method: "POST", headers: H, body: JSON.stringify({ ...body, ...extra, _t: t.t, _s: t.s }) }).then(async (r) => ({ status: r.status, json: await r.json().catch(() => null) }));
+  };
+  const lastTo = () => (mails().match(/To: (.*)/g) ?? []).at(-1)?.replace("To: ", "").trim();
+  const count = () => (mails().match(/\nSubject: .*(Nueva consulta|Cotización)/gi) ?? []).length;
+  try {
+    // control: sin la marca, va a la casilla del panel
+    let r = await send("contacto"); assert.equal(r.json?.ok, true, JSON.stringify(r)); assert.equal(lastTo(), "real-contacto@gastaldi.test");
+    r = await send("mayorista"); assert.equal(r.json?.ok, true, JSON.stringify(r)); assert.equal(lastTo(), "real-mayoristas@gastaldi.test");
+    // con la marca: siempre a mail_to_staging
+    writeFileSync(flag, "staging\n");
+    r = await send("contacto"); assert.equal(r.json?.ok, true, JSON.stringify(r)); assert.equal(lastTo(), "staging@gastaldi.test");
+    r = await send("mayorista"); assert.equal(r.json?.ok, true, JSON.stringify(r)); assert.equal(lastTo(), "staging@gastaldi.test");
+    assert.doesNotMatch(mails().split("staging@gastaldi.test").slice(-2).join(""), /real-(contacto|mayoristas)@/, "ningún mail de staging sale hacia las casillas reales");
+    // con la marca y sin mail_to_staging: no se manda a nadie (nunca cae a las casillas reales)
+    const cfg = join(ROOT, "tests/config.panel.php"), orig = readFileSync(cfg, "utf8"); writeFileSync(cfg, orig.replace("'mail_to_staging' => 'staging@gastaldi.test'", "'mail_to_staging' => ''"));
+    try { const before = count(); r = await send("contacto"); assert.notEqual(r.status, 200); assert.equal(count(), before, "no se envió nada"); } finally { writeFileSync(cfg, orig); }
+  } finally { rmSync(flag, { force: true }); await section(o, "mails", { contacto: "", mayoristas: "" }); }
 });

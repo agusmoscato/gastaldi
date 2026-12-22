@@ -23,7 +23,7 @@ export const siteConfig = {
     mapsUrl: d.mapsUrl || `https://www.google.com/maps/search/?api=1&query=${consulta}`,
     mapsEmbed: `https://www.google.com/maps?q=${consulta}&z=15&output=embed`,
   },
-  horarios: data.horarios as { dias: unknown[]; resumen: Horario[]; schema: HorarioSchema[] },
+  horarios: data.horarios as { general: string; dias: unknown[]; resumen: Horario[]; schema: HorarioSchema[] },
   redes: { ...data.redes, instagramUser: data.redes.instagram.replace(/\/+$/, "").split("/").pop() ?? "" },
 };
 

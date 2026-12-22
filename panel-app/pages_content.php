@@ -52,15 +52,18 @@ function ct_sections(): array {
         return '<address>' . h($v['calle'] ?? '') . '<br>' . h(($v['localidad'] ?? '') . ', ' . ($v['provincia'] ?? '')) . ' (' . h($v['cp'] ?? '') . ')</address><p><a href="' . h($link) . '" target="_blank" rel="noopener noreferrer">Ver en Google Maps (se abre en otra pestaña)</a></p>';
       }],
     'horarios' => ['page' => 'contacto', 'title' => 'Días y horarios', 'key' => 'site.horarios', 'stack' => true,
-      'intro' => 'Cargá cada día con uno o dos tramos (por ejemplo mañana y tarde). Los días sin horario figuran como cerrados. Si no cargás ninguno, la web invita a consultar por WhatsApp.',
-      'fields' => [['name' => 'dias', 'type' => 'schedule', 'label' => 'Horarios']],
-      'load' => fn(array $v) => ['dias' => $v['dias'] ?? p_horarios_vacios()],
+      'intro' => 'Cargá cada día con uno o dos tramos (por ejemplo mañana y tarde). Los días sin horario figuran como cerrados. Mientras no cargues días, la web muestra el horario general de abajo; y los datos de horario para Google se publican solo cuando hay días cargados.',
+      'fields' => [
+        ['name' => 'general', 'type' => 'text', 'label' => 'Horario general (sin días)', 'max' => 80, 'help' => 'Se muestra tal cual en el pie de página y en Contacto cuando la grilla de días está vacía. Ejemplo: 7:30 a 12:00 y 13:30 a 18:00 hs. Si lo dejás vacío y no cargás días, la web invita a consultar por WhatsApp.'],
+        ['name' => 'dias', 'type' => 'schedule', 'label' => 'Horarios por día'],
+      ],
+      'load' => fn(array $v) => ['general' => $v['general'] ?? '', 'dias' => $v['dias'] ?? p_horarios_vacios()],
       'preview' => function (array $v): string {
         $r = p_horarios_derive($v['dias'] ?? []);
-        if (!$r['resumen']) return '<p class="muted">Todavía no cargaste horarios. En la web se muestra: «Consultanos por WhatsApp los días y horarios de atención».</p>';
+        if (!$r['resumen']) return ($v['general'] ?? '') !== '' ? '<p><strong>Se muestra el horario general:</strong> ' . h($v['general']) . '</p><p class="muted">Sin días cargados no se publican horarios para Google.</p>' : '<p class="muted">Sin horarios cargados. En la web se muestra: «Consultanos por WhatsApp los días y horarios de atención».</p>';
         return '<ul class="plain">' . implode('', array_map(fn($l) => '<li><strong>' . h($l['dias']) . ':</strong> ' . h($l['horas']) . '</li>', $r['resumen'])) . '</ul>';
       }],
-    'whatsapp' => ['page' => 'contacto', 'title' => 'Líneas de WhatsApp', 'key' => 'site.whatsapp',
+    'whatsapp' => ['page' => 'contacto', 'title' => 'Líneas de WhatsApp', 'key' => 'site.whatsapp', 'owner_only' => true,
       'intro' => 'Las líneas aparecen en el botón flotante, el pie de página y Contacto. La principal es la que abren los botones «Consultar» de cada producto.',
       'fields' => [
         ['name' => 'lineas', 'type' => 'list', 'label' => 'Líneas', 'item' => 'línea', 'add' => 'Agregar otra línea', 'min_items' => 1, 'max_items' => 5, 'primary' => 'principal', 'fields' => [
@@ -91,12 +94,14 @@ function ct_sections(): array {
         foreach ($v['lineas'] ?? [] as $l) $o .= '<li><strong>' . h($l['etiqueta']) . '</strong> · ' . h($l['visible']) . (($l['numero'] ?? '') === ($v['whatsappPrimary'] ?? null) ? ' <span class="tag">principal</span>' : '') . ' · <a href="https://wa.me/' . h($l['numero']) . '?text=' . rawurlencode((string)($v['mensaje'] ?? '')) . '" target="_blank" rel="noopener noreferrer">Probar</a></li>';
         return $o . '</ul>';
       }],
-    'mails' => ['page' => 'contacto', 'title' => 'Mails donde llegan las consultas', 'key' => 'mails',
+    'mails' => ['page' => 'contacto', 'title' => 'Mails donde llegan las consultas', 'key' => 'mails', 'owner_only' => true,
       'intro' => 'Las consultas de los formularios de la web llegan a estas casillas. Este cambio rige en el momento, sin necesidad de publicar.',
       'fields' => [
         ['name' => 'contacto', 'type' => 'email', 'label' => 'Formulario de Contacto', 'max' => 120, 'help' => 'Si lo dejás vacío se usa la casilla configurada por Moscode.', 'no_counter' => true],
         ['name' => 'mayoristas', 'type' => 'email', 'label' => 'Formulario de Mayoristas', 'max' => 120, 'help' => 'Puede ser la misma casilla u otra.', 'no_counter' => true],
-      ]],
+      ],
+      'preview' => fn(array $v) => '<ul class="plain"><li><strong>Contacto:</strong> ' . h(($v['contacto'] ?? '') ?: 'casilla por defecto (la configura Moscode)') . '</li><li><strong>Mayoristas:</strong> ' . h(($v['mayoristas'] ?? '') ?: 'casilla por defecto (la configura Moscode)') . '</li></ul>']
+    ,
     'redes' => ['page' => 'contacto', 'title' => 'Redes sociales y ficha de Google', 'key' => 'site.redes',
       'intro' => 'Los íconos del pie de página y de Contacto llevan a estos links. La ficha de Google ayuda a que aparezcas en el mapa.',
       'fields' => [
@@ -139,6 +144,45 @@ function ct_sections(): array {
   ];
 }
 
+/* ---------- Avisos al dueño por cambios sensibles ---------- */
+/** Descripción legible de qué cambió (vacío = nada). */
+function ct_diff(string $key, array $old, array $new): array {
+  $out = [];
+  if ($key === 'mails') {
+    foreach (['contacto' => 'Formulario de Contacto', 'mayoristas' => 'Formulario de Mayoristas'] as $k => $label) {
+      $a = (string)($old[$k] ?? ''); $b = (string)($new[$k] ?? '');
+      if ($a !== $b) $out[] = "$label: de «" . ($a ?: 'casilla por defecto') . "» a «" . ($b ?: 'casilla por defecto') . '»';
+    }
+  } elseif ($key === 'site.whatsapp') {
+    $o = []; foreach ($old['lineas'] ?? [] as $l) $o[$l['id']] = $l; $n = [];
+    foreach ($new['lineas'] ?? [] as $l) $n[$l['id']] = $l;
+    foreach ($n as $id => $l) {
+      if (!isset($o[$id])) { $out[] = "Se agregó la línea «{$l['etiqueta']}» ({$l['visible']})"; continue; }
+      if ($o[$id]['numero'] !== $l['numero']) $out[] = "La línea «{$o[$id]['etiqueta']}» cambió de número: {$o[$id]['visible']} → {$l['visible']}";
+      if ($o[$id]['etiqueta'] !== $l['etiqueta']) $out[] = "Una línea cambió de nombre: «{$o[$id]['etiqueta']}» → «{$l['etiqueta']}»";
+    }
+    foreach ($o as $id => $l) if (!isset($n[$id])) $out[] = "Se quitó la línea «{$l['etiqueta']}» ({$l['visible']})";
+    if (($old['whatsappPrimary'] ?? '') !== ($new['whatsappPrimary'] ?? '')) $out[] = 'Cambió la línea principal (la que abren los botones «Consultar»)';
+    if (($old['mensaje'] ?? '') !== ($new['mensaje'] ?? '')) $out[] = 'Cambió el mensaje predeterminado: «' . ($new['mensaje'] ?? '') . '»';
+  }
+  return $out;
+}
+/** Avisa por mail a los dueños (y, si cambió un destino, a la casilla anterior) qué cambió, quién y cuándo. */
+function ct_notify(array $s, array $old, array $new, string $how): void {
+  if (empty($s['owner_only'])) return;
+  $lines = ct_diff($s['key'], $old, $new);
+  if (!$lines) return;
+  $u = p_user(); $who = ($u['email'] ?? '?') . ' (' . p_role_label($u['role'] ?? '') . ')';
+  $to = [];
+  foreach (p_db()->query("SELECT email FROM users WHERE role='owner' AND active=1")->fetchAll(PDO::FETCH_COLUMN) as $e) $to[strtolower($e)] = $e;
+  if ($s['key'] === 'mails') foreach (['contacto', 'mayoristas'] as $k) { $e = trim((string)($old[$k] ?? '')); if ($e !== '' && filter_var($e, FILTER_VALIDATE_EMAIL)) $to[strtolower($e)] = $e; }
+  $text = "Se modificó «{$s['title']}» en el panel de Gastaldi$how.\n\nQué cambió:\n- " . implode("\n- ", $lines) . "\n\nQuién: $who\nCuándo: " . p_fmt_date(time()) . " (hora de Argentina)\n\nSi no fuiste vos ni nadie de tu equipo, entrá al panel, cambiá tu contraseña y avisá a Moscode.";
+  foreach ($to as $e) if (!p_mail($e, 'Aviso: se cambió «' . $s['title'] . '» · Panel Gastaldi', $text)) g_log("aviso de cambio no enviado a $e");
+}
+function ct_forbid(array $s): void {
+  if (!empty($s['owner_only']) && !p_is_owner(p_user())) { http_response_code(403); p_render_error('Solo el dueño puede cambiar esto', 'Las líneas de WhatsApp y los mails de destino los administra el dueño de la cuenta.'); }
+}
+
 /* ---------- Guardado ---------- */
 /** Devuelve [secciónConError => ['values'=>…, 'errors'=>…]] o redirige tras guardar. */
 function ct_handle_post(string $page): array {
@@ -146,10 +190,11 @@ function ct_handle_post(string $page): array {
   $secs = ct_sections(); $sid = (string)($_POST['section'] ?? '');
   if (!isset($secs[$sid]) || $secs[$sid]['page'] !== $page) { p_flash('err', 'No encontramos esa sección.'); p_redirect(p_url($page)); }
   $s = $secs[$sid]; $key = $s['key']; $act = (string)($_POST['action'] ?? 'save');
+  ct_forbid($s);
   if ($act === 'restore') {
     $val = p_content_version($key, (int)($_POST['version'] ?? 0));
     if ($val === null) p_flash('err', 'No encontramos esa versión.');
-    else { p_content_save($key, $val, 'Restaurada una versión anterior'); p_audit('content.restore', $s['title']); p_flash('ok', 'Restauramos la versión anterior de «' . $s['title'] . '». Falta publicar para que se vea en la web.'); }
+    else { $before = p_content_get($key); p_content_save($key, $val, 'Restaurada una versión anterior'); ct_notify($s, is_array($before) ? $before : [], is_array($val) ? $val : [], ' (se restauró una versión anterior)'); p_audit('content.restore', $s['title']); p_flash('ok', 'Restauramos la versión anterior de «' . $s['title'] . '». Falta publicar para que se vea en la web.'); }
     p_redirect(p_url($page) . '#' . $sid);
   }
   $old = p_content_get($key); $old = is_array($old) ? $old : [];
@@ -168,6 +213,7 @@ function ct_handle_post(string $page): array {
   else { $store = array_merge($old, $vals); unset($store['_idx']); if (!empty($s['after_parse'])) $store = $s['after_parse']($store, $old); }
   if ($store == $old) { p_flash('ok', 'No había cambios para guardar en «' . $s['title'] . '».'); p_redirect(p_url($page) . '#' . $sid); }
   p_content_save($key, $store);
+  ct_notify($s, $old, $store, '');
   p_audit('content.save', $s['title']);
   p_flash('ok', '«' . $s['title'] . '» guardado.' . (in_array($key, P_NO_PUBLISH, true) ? ' Ya rige.' : ' Falta publicar para que se vea en la web.'));
   p_redirect(p_url($page) . '#' . $sid);
@@ -178,6 +224,11 @@ function ct_render_section(string $sid, array $s, ?array $state): void {
   $values = $state['values'] ?? (!empty($s['load']) ? $s['load']($stored) : $stored); $errors = $state['errors'] ?? [];
   $meta = p_content_updated($s['key']);
   echo '<section class="card sec" id="' . h($sid) . '"><div class="sec-head"><h2>' . h($s['title']) . '</h2>' . ($meta ? '<small class="muted">Última edición: ' . h(p_fmt_date((int)$meta['updated_at'])) . ' · ' . h($meta['updated_by'] ?: '—') . '</small>' : '') . '</div>';
+  if (!empty($s['owner_only']) && !p_is_owner(p_user())) {
+    echo '<p class="muted sec-intro">' . h($s['intro']) . '</p><div class="alert alert-ok" role="note">Solo el dueño de la cuenta puede cambiar esta sección. Si necesitás un cambio, pedíselo a él.</div>';
+    if (!empty($s['preview'])) echo '<aside class="prev"><h3>Valores actuales</h3>' . $s['preview']($stored) . '</aside>';
+    echo '</section>'; return;
+  }
   echo '<p class="muted sec-intro">' . h($s['intro']) . '</p><div class="sec-grid' . (!empty($s['preview']) && empty($s['stack']) ? ' has-prev' : '') . '">';
   echo '<form method="post" action="' . p_url($s['page']) . '" class="form edit" novalidate' . (!empty($s['seo']) ? ' data-seo' : '') . '>' . p_csrf_field() . '<input type="hidden" name="section" value="' . h($sid) . '">';
   ed_render_fields($s['fields'], $values, $errors);

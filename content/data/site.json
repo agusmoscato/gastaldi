@@ -22,6 +22,7 @@
     "Ruta 7"
   ],
   "horarios": {
+    "general": "7:30 a 12:00 y 13:30 a 18:00 hs",
     "dias": [
       {
         "dia": "lunes",

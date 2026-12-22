@@ -24,7 +24,7 @@ function p_key_default(string $key): mixed {
   $site = p_seed('site.json') ?? [];
   return match ($key) {
     'site.direccion' => $site['direccion'] ?? [],
-    'site.horarios' => ['dias' => $site['horarios']['dias'] ?? []],
+    'site.horarios' => ['general' => $site['horarios']['general'] ?? '', 'dias' => $site['horarios']['dias'] ?? []],
     'site.whatsapp' => $site['whatsapp'] ?? [],
     'site.redes' => ($site['redes'] ?? []) + ['googleBusinessUrl' => $site['googleBusinessUrl'] ?? ''],
     'site.aviso' => $site['aviso'] ?? [],
@@ -104,7 +104,8 @@ function p_horarios_derive(array $dias): array {
 function p_export(): array {
   $site = p_seed('site.json') ?? [];
   $site['direccion'] = p_content_get('site.direccion');
-  $site['horarios'] = ['dias' => p_content_get('site.horarios')['dias'] ?? p_horarios_vacios()] + p_horarios_derive(p_content_get('site.horarios')['dias'] ?? []);
+  $h = p_content_get('site.horarios');
+  $site['horarios'] = ['general' => (string)($h['general'] ?? ''), 'dias' => $h['dias'] ?? p_horarios_vacios()] + p_horarios_derive($h['dias'] ?? []);
   $site['whatsapp'] = p_content_get('site.whatsapp');
   $redes = p_content_get('site.redes');
   $site['googleBusinessUrl'] = (string)($redes['googleBusinessUrl'] ?? ''); unset($redes['googleBusinessUrl']);
