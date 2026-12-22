@@ -181,6 +181,8 @@ function p_migrate(PDO $db): void {
       );
       CREATE INDEX item_versions_k ON item_versions(kind, item_id, id);
     ",
+    // 4: error de conversión al publicar (p. ej. HEIC que no se pudo convertir) → status 'convert_failed' + mensaje
+    4 => "ALTER TABLE media ADD COLUMN error TEXT NOT NULL DEFAULT '';",
   ];
   foreach ($steps as $n => $sql) {
     if ($n <= $v) continue;

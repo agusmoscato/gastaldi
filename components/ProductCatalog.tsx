@@ -30,7 +30,9 @@ export function ProductCatalog({ rubros, productos }: { rubros: Rubro[]; product
   const groups = useMemo(
     () => rubros.map((r) => {
       const rubroMatch = !!query && norm(r.nombre).includes(query);
-      const items = productos.filter((p) => p.rubroId === r.id && (!query || rubroMatch || norm(`${p.nombre} ${p.descripcion}`).includes(query)));
+      const items = productos
+        .filter((p) => p.rubroId === r.id && (!query || rubroMatch || norm(`${p.nombre} ${p.descripcion} ${(p.variantes ?? []).join(" ")}`).includes(query)))
+        .sort((a, b) => Number(b.destacado) - Number(a.destacado));   // destacados primero; el resto mantiene el orden del panel (sort estable)
       return { r, items, show: !query || rubroMatch || items.length > 0 };
     }),
     [rubros, productos, query],
@@ -100,6 +102,7 @@ export function ProductCatalog({ rubros, productos }: { rubros: Rubro[]; product
                   <li key={p.id} style={{ viewTransitionName: `p-${p.id}` }}><Reveal className="h-full"><div className="card flex h-full flex-col border border-carbon/15 bg-white">
                     <div className="relative aspect-[16/10] overflow-hidden bg-carbon">
                       <Media img={p.imagen ?? r.imagen} alt={p.nombre} label={r.nombre.split(" ")[0]} className="card-img" sizes="(min-width:1024px) 33vw, (min-width:640px) 50vw, 100vw" priority={idx === 0} />
+                      {p.destacado && <span className="display absolute left-0 top-0 bg-brand px-2.5 pb-0.5 pt-1 text-sm text-white">Destacado</span>}
                     </div>
                     <div className="flex flex-1 flex-col p-4">
                       <h3 className="display text-2xl sm:text-3xl break-words">{p.nombre}</h3>

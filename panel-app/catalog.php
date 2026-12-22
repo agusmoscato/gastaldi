@@ -68,6 +68,18 @@ function cat_thumb(?array $row, string $kind = '', string $key = ''): string {
   return $m ? $m['base'] . '-' . $m['widths'][0] . '.webp' : '';
 }
 
+/** Ids de fotos que no se pudieron convertir al publicar. */
+function cat_failed_ids(): array {
+  static $ids = null;
+  return $ids ??= p_db()->query("SELECT id FROM media WHERE status='convert_failed'")->fetchAll(PDO::FETCH_COLUMN);
+}
+/** Rubros y productos que usan una foto con error (para avisar en Inicio). */
+function cat_failed_items(): array {
+  cat_ensure();
+  return p_db()->query("SELECT 'rubro' AS kind, r.id, r.nombre, m.error FROM rubros r JOIN media m ON m.id=r.media_id WHERE m.status='convert_failed' AND r.deleted_at IS NULL
+    UNION ALL SELECT 'producto', p.id, p.nombre, m.error FROM productos p JOIN media m ON m.id=p.media_id WHERE m.status='convert_failed' AND p.deleted_at IS NULL")->fetchAll();
+}
+
 /* ---------- Versiones por ítem (las últimas 10) ---------- */
 const CAT_SNAP = [
   'rubro' => ['nombre', 'descripcion', 'media_id', 'alt', 'foco_x', 'foco_y', 'activo'],
@@ -103,7 +115,7 @@ function cat_update(string $kind, string $id, array $set): void {
 function cat_imagen(array $row, array &$used): ?array {
   if (empty($row['media_id'])) return null;
   $m = pm_row((string)$row['media_id']);
-  if (!$m || $m['kind'] !== 'image') return null;
+  if (!$m || $m['kind'] !== 'image' || $m['status'] === 'convert_failed') return null;   // foto rota: la web sigue con la anterior
   $used[$m['id']] = $m;
   $img = ['media' => $m['id']];
   if ($row['alt'] !== '') $img['alt'] = $row['alt'];
@@ -146,7 +158,7 @@ function cat_fields(string $kind): array {
     ['name' => 'variantes', 'type' => 'list', 'label' => 'Medidas o variantes', 'item' => 'medida', 'add' => 'Agregar medida o variante', 'max_items' => 20,
       'help' => 'Opcional. Una por renglón, por ejemplo «6 mm», «2,44 x 1,22 m» o «Galvanizada». Cargá solo lo que tengas confirmado.',
       'fields' => [['name' => 'v', 'type' => 'text', 'label' => 'Medida o variante', 'max' => 60, 'required' => true]]],
-    ['name' => 'destacado', 'type' => 'toggle', 'label' => 'Destacado'],
+    ['name' => 'destacado', 'type' => 'toggle', 'label' => 'Destacado', 'help' => 'Aparece primero dentro de su rubro en la página Productos, con la marca «Destacado».'],
     ['name' => 'activo', 'type' => 'toggle', 'label' => 'Se muestra en la web'],
   ];
 }
@@ -176,7 +188,7 @@ function cat_image_field(array $v, array $errors, string $fallback, string $fall
   $mid = (string)($v['media_id'] ?? ''); $m = $mid !== '' ? pm_row($mid) : null;
   $src = $m ? P_BASE . '?p=media&id=' . rawurlencode($mid) . '&v=thumb' : '';
   $fx = $v['foco_x'] ?? null; $fy = $v['foco_y'] ?? null;
-  $err = $errors['media_id'] ?? null;
+  $err = $errors['media_id'] ?? ($m && $m['status'] === 'convert_failed' ? pm_failed_message($m) : null);
   p_need_script('upload');
   echo '<fieldset class="group imgfield' . ($err ? ' has-err' : '') . '" data-imgfield data-upload="' . h(P_BASE . '?p=upload') . '" data-csrf="' . h(p_csrf()) . '" data-fallback="' . h($fallback) . '">'
      . '<legend>Foto</legend>'
@@ -342,6 +354,7 @@ function cat_tabs(string $v): void {
 }
 function cat_badges(array $row, bool $product, bool $hasImg = true): string {
   $o = '';
+  if (!empty($row['media_id']) && in_array($row['media_id'], cat_failed_ids(), true)) $o .= '<span class="tag tag-err">Foto con error</span>';
   if (!$row['activo']) $o .= '<span class="tag tag-off">Pausado</span>';
   if ($product && $row['destacado']) $o .= '<span class="tag">Destacado</span>';
   if (!$hasImg) $o .= '<span class="tag tag-soft">Sin foto</span>';   // la foto del rubro o la que ya publica la web también cuentan

@@ -141,6 +141,25 @@ function pm_register(string $tmpFile, string $origName, bool $processed = false,
     ->execute([$id, $m['kind'], $name, $m['ext'], $m['mime'], $final, $m['w'], $m['h'], $m['status'], $processed ? 1 : 0, mb_substr($alt, 0, 200), hash_file('sha256', $file), time(), $by]);
   return pm_row($id);
 }
+/**
+ * Aplica el reporte de scripts/panel-media.mjs ({ ok: [ids], failed: [{ id, error }] }).
+ * Las que fallaron quedan 'convert_failed' con el motivo: el panel lo muestra en esa foto y el export deja de usarla
+ * (la web sigue con la foto anterior), así una foto rota nunca corta la publicación. Devuelve cuántas marcó.
+ */
+function pm_apply_report(array $rep): int {
+  $db = p_db(); $n = 0;
+  $fail = $db->prepare("UPDATE media SET status='convert_failed', error=? WHERE id=? AND status<>'convert_failed'");
+  foreach ((array)($rep['failed'] ?? []) as $f) {
+    $id = (string)($f['id'] ?? '');
+    if (!preg_match('/^[a-f0-9]{24}$/', $id)) continue;
+    $fail->execute([mb_substr((string)($f['error'] ?? 'No se pudo convertir'), 0, 300), $id]);
+    if ($fail->rowCount()) { $n++; p_audit('media.convert_failed', $id . ': ' . (string)($f['error'] ?? ''), ['id' => null, 'email' => 'publicación']); }
+  }
+  return $n;
+}
+function pm_failed_message(array $m): string {
+  return 'No pudimos convertir esta foto' . ($m['ext'] === 'heic' ? ' (formato HEIC del iPhone)' : '') . ' al publicar. En la web sigue la foto anterior. Volvé a subirla: desde el iPhone con «Elegir foto», o guardada como JPG.';
+}
 function pm_public(array $m): array {
   return ['id' => $m['id'], 'kind' => $m['kind'], 'status' => $m['status'], 'w' => (int)$m['w'], 'h' => (int)$m['h'], 'name' => $m['orig_name'],
     'url' => P_BASE . '?p=media&id=' . $m['id'], 'thumb' => P_BASE . '?p=media&id=' . $m['id'] . '&v=thumb'];
@@ -238,6 +257,12 @@ function page_media(): void {
   $m = pm_row((string)($_GET['id'] ?? ''));
   if (!$m) { http_response_code(404); exit; }
   $thumb = ($_GET['v'] ?? '') === 'thumb' && $m['kind'] === 'image' && $m['status'] === 'ready';
+  if ($m['status'] === 'convert_failed') {   // se muestra un marcador de error (y el motivo va en la pantalla)
+    header_remove('Content-Security-Policy'); header("Content-Security-Policy: sandbox; default-src 'none'"); header('X-Content-Type-Options: nosniff'); header('Cache-Control: private, no-cache');
+    header('Content-Type: image/svg+xml');
+    echo '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#fdecea"/><text x="200" y="140" text-anchor="middle" font-family="Arial" font-size="20" font-weight="700" fill="#b3261e">No se pudo convertir</text><text x="200" y="172" text-anchor="middle" font-family="Arial" font-size="15" fill="#b3261e">Volvé a subir la foto</text></svg>';
+    exit;
+  }
   header_remove('Content-Security-Policy');
   header("Content-Security-Policy: sandbox; default-src 'none'");
   header('X-Content-Type-Options: nosniff'); header('Cache-Control: private, max-age=3600');

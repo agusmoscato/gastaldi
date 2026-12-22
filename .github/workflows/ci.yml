@@ -1,0 +1,52 @@
+# Pruebas en cada push y pull request. No publica nada (la publicación es otro workflow, etapa 6).
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  heic:
+    name: HEIC real (libheif)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      # El sharp precompilado no decodifica HEVC: el respaldo es heif-convert (libheif + decodificador libde265).
+      # heif-enc (con x265) genera el HEIC real de la prueba.
+      - name: Instalar libheif
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libheif-examples libheif-plugin-libde265 libheif-plugin-x265
+          heif-enc --version || true
+          command -v heif-convert
+      - run: npm ci
+      - name: HEIC → panel-media (conversión, sin metadatos, foto rota no corta la publicación)
+        run: node --test tests/heic.test.mjs
+        env: { REQUIRE_HEIC: "1" }
+
+  e2e:
+    name: Sitio + panel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: gd, exif, fileinfo, mbstring, pdo_sqlite
+          ini-values: memory_limit=512M
+      - name: Instalar libheif
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libheif-examples libheif-plugin-libde265
+      - run: npm ci
+      - name: Suite completa (Chrome del runner)
+        run: npm run test:e2e
+        env: { E2E_MEDIA: "0" }

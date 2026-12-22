@@ -9,6 +9,7 @@
     "lint": "tsc --noEmit",
     "media": "node scripts/media.mjs",
     "panel-media": "node scripts/panel-media.mjs",
+    "lighthouse": "node scripts/lighthouse.mjs",
     "build:hostinger": "node scripts/pack.mjs",
     "build:staging": "node scripts/pack.mjs --staging",
     "prebuild": "node scripts/gen-php-data.mjs",

@@ -768,6 +768,28 @@ test("etapa 4 · el empleado edita el catálogo; el historial registra quién hi
   const o = await ownerClient(); assert.match((await o.req("/admin/?p=historial")).text_, /Editó el producto/);
 });
 
+test("etapa 4 · HEIC que no se pudo convertir al publicar: el panel lo marca en esa foto y la publicación sigue con la foto anterior", async () => {
+  const o = await ownerClient(); const id = "chapas-chapa-lisa-laminada"; const from = `producto&id=${id}`;
+  const base = { nombre: "Chapa lisa laminada", descripcion: "Para trabajos a medida y corte láser.", destacado: "1" };
+  const h = (await uploadBuf(o, pad("\0\0\0\x18ftypheic\0\0\0\0mif1heic", 20000), "IMG_9999.HEIC")).json.media;
+  assert.equal((await o.post(from, prodForm({ ...base, media_id: h.id }), { from })).status, 303);
+  let ex = doExport(); assert.equal(ex("productos.json").find((x) => x.id === id).imagen.media, h.id);
+  assert.equal(ex("panel-media.json").find((x) => x.id === h.id).status, "needs_convert", "la publicación intenta convertirla");
+  const rep = writeTmp("reporte.json", JSON.stringify({ ok: [], failed: [{ id: h.id, error: "heif-convert: Unsupported feature: Unsupported codec" }] }));
+  const cli = join(process.env.GASTALDI_PRIVATE, "app/cli/media-report.php");
+  assert.match(php(cli, rep), /1 marcadas con error/); assert.match(php(cli, rep), /0 marcadas/, "aplicar dos veces no duplica");
+  ex = doExport(); assert.equal(ex("productos.json").find((x) => x.id === id).imagen, undefined, "la web vuelve a la foto anterior");
+  assert.ok(!ex("panel-media.json").some((x) => x.id === h.id), "no se reintenta en cada publicación");
+  assert.match((await o.req(`/admin/?p=${from}`)).text_, /No pudimos convertir esta foto \(formato HEIC del iPhone\)/);
+  assert.match((await o.req("/admin/?p=productos&q=lisa")).text_, /Foto con error/);
+  assert.match((await o.req("/admin/")).text_, /Hay 1 foto que no se pudo publicar/);
+  assert.match((await o.req(`/admin/?p=media&id=${h.id}&v=thumb`)).text_, /No se pudo convertir/);
+  assert.match(dbq("SELECT detail FROM audit_log WHERE action='media.convert_failed' ORDER BY id DESC LIMIT 1"), /Unsupported codec/);
+  // al subir otra foto (o quitarla) el aviso desaparece
+  assert.equal((await o.post(from, prodForm({ ...base, media_id: "" }), { from })).status, 303);
+  assert.doesNotMatch((await o.req("/admin/")).text_, /no se pudo publicar/);
+});
+
 test("etapa 4 · [Chromium, celular] foto grande: se achica a 3000 px y sin GPS en el navegador, muestra el progreso y tras un corte se retoma sin empezar de cero", { timeout: 240000 }, async () => {
   const { chromium } = await import("playwright-core");
   const browser = await chromium.launch({ channel: "chrome" });
@@ -811,9 +833,14 @@ test("etapa 4 · [Chromium, celular] foto grande: se achica a 3000 px y sin GPS 
 
 test("etapa 4 · build: el producto nuevo, su foto optimizada y su punto de foco llegan al HTML estático", { timeout: 600000 }, async () => {
   const tmp = join(DATA, "build-data"); rmSync(tmp, { recursive: true, force: true });
+  sql("UPDATE productos SET destacado=0 WHERE id='chapas-chapa-trapezoidal'");   // un no destacado que en el panel va primero en Chapas
   php(join(process.env.GASTALDI_PRIVATE, "app/cli/export-content.php"), tmp);
+  const ex = JSON.parse(readFileSync(join(tmp, "productos.json"), "utf8"));
+  const chapas = ex.filter((p) => p.rubroId === "chapas" && p.activo);
+  assert.equal(chapas[0].id, "chapas-chapa-trapezoidal", "en el export (orden del panel) va primero");
   const run = (cmd, args) => execFileSync(cmd, args, { cwd: ROOT, env: process.env, encoding: "utf8", stdio: "pipe", maxBuffer: 256 * 1024 * 1024 });
-  const build = () => { run(process.execPath, ["scripts/gen-php-data.mjs"]); run(process.execPath, [join(ROOT, "node_modules/next/dist/bin/next"), "build"]); };
+  // build sin caché de webpack: con la caché caliente y el JSON de fotos recién cambiado, webpack 5 a veces falla adentro (WasmHash) — en CI y en la publicación el build siempre es limpio
+  const build = () => { rmSync(join(ROOT, ".next/cache"), { recursive: true, force: true }); run(process.execPath, ["scripts/gen-php-data.mjs"]); run(process.execPath, [join(ROOT, "node_modules/next/dist/bin/next"), "build"]); };
   // se pone el export en content/data (guardando una copia en memoria de cada archivo) y se restaura byte a byte al final
   const DATA_DIR = join(ROOT, "content/data"); const saved = {};
   for (const f of readdirSync(tmp)) { const p = join(DATA_DIR, f); saved[f] = existsSync(p) ? readFileSync(p) : null; }
@@ -828,6 +855,11 @@ test("etapa 4 · build: el producto nuevo, su foto optimizada y su punto de foco
     const html = readFileSync(join(ROOT, "out/productos/index.html"), "utf8");
     assert.match(html, /Chapa trapezoidal T101/); assert.match(html, new RegExp(`/media/p/${FOTO.id}-640\\.avif`)); assert.match(html, /object-position:30% 70\.6%/);
     assert.match(html, /0,50 mm/);
+    // destacados: primero dentro de su rubro y con la marca
+    const pos = (n) => html.indexOf(`>${n}</h3>`);
+    for (const p of chapas.filter((p) => p.destacado)) assert.ok(pos(p.nombre) > 0 && pos(p.nombre) < pos("Chapa trapezoidal T101"), `${p.nombre} (destacado) va antes que el no destacado`);
+    const activeRubros = new Set(JSON.parse(readFileSync(join(tmp, "rubros.json"), "utf8")).filter((r) => r.activo).map((r) => r.id));
+    assert.equal((html.match(/>Destacado<\/span>/g) ?? []).length, ex.filter((p) => p.activo && p.destacado && activeRubros.has(p.rubroId)).length, "una marca por destacado");
     const cel = doExport()("productos.json").find((x) => x.id === "chapas-chapa-acanalada").imagen;
     assert.match(html, new RegExp(`object-position:${cel.foco.x}% ${cel.foco.y}%`.replace(/\./g, "\\.")), "también el foco elegido tocando la foto en el celular");
   } finally {
