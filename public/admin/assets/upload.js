@@ -1,5 +1,5 @@
 /*
- * Panel Gastaldi: subida de fotos.
+ * Panel Gastaldi: subida de fotos y videos (campo de foto, galería y video).
  *  1. En el navegador: se decodifica la foto (aplica la orientación), se achica a 3000 px como máximo y se vuelve a
  *     codificar en JPEG: así sale liviana y SIN metadatos (ubicación GPS incluida) antes de viajar.
  *     Si el navegador no sabe abrirla (p. ej. HEIC en Chrome), se sube tal cual y el servidor la convierte al publicar.
@@ -123,7 +123,7 @@
       sent += part.size; this.ui.progress(sent, job.blob.size);
       this.ui.text('Subiendo… ' + mb(sent) + ' de ' + mb(job.blob.size));
     }
-    this.ui.text('Procesando la foto…');
+    this.ui.text(job.kind === 'video' ? 'Guardando el video…' : 'Procesando la foto…');
     var f = await this.retrying(function () { return self.req('POST', 'finish', '&id=' + job.id); });
     if (f.status === 409) { return this.start(job); }   // faltaba alguna parte: se vuelve a pedir el estado y se completa
     save(job.fp, null);
@@ -209,9 +209,149 @@
     });
   });
 
-  // No dejar guardar ni salir mientras sube una foto (se registra antes que el resto: fase de captura).
+  /* ---------- Barra de subida compartida (galería y video) ---------- */
+  function upBox(root) {
+    var up = q(root, '[data-up]'), bar = q(root, '[data-bar]'), txt = q(root, '[data-up-text]'), retry = q(root, '[data-up-retry]'), cancel = q(root, '[data-up-cancel]');
+    var ui = { text: function (t) { txt.textContent = t; }, progress: function (n, total) { bar.value = Math.min(100, Math.round(n / total * 100)); } };
+    return {
+      ui: ui, retry: retry, cancel: cancel,
+      show: function () { up.hidden = false; up.classList.remove('is-err'); bar.value = 0; retry.hidden = true; cancel.hidden = false; },
+      error: function (t, canRetry) { up.hidden = false; up.classList.add('is-err'); ui.text(t); retry.hidden = !canRetry; cancel.hidden = !canRetry; },
+      done: function (t) { bar.value = 100; ui.text(t); cancel.hidden = true; setTimeout(function () { up.hidden = true; }, 2500); },
+      hide: function () { up.hidden = true; }
+    };
+  }
+  /** Sube un trabajo con la barra; maneja cortes (Reintentar / al volver la señal) y cancelación. Resuelve con el media o null. */
+  function runJob(upl, box, job, okText) {
+    return new Promise(function (resolve) {
+      async function go() {
+        box.retry.hidden = true; box.cancel.hidden = false; busy++;
+        try { var m = await upl.start(job); busy = Math.max(0, busy - 1); box.done(okText); cleanup(); resolve(m); }
+        catch (e) {
+          busy = Math.max(0, busy - 1);
+          if (e.message === 'abort') { box.hide(); cleanup(); return resolve(null); }
+          if (e.retry) box.error('Se cortó la conexión. Lo que ya subió no se pierde: tocá «Reintentar» y sigue desde donde quedó.', true);
+          else { box.error(e.message || 'No pudimos subir el archivo.', false); cleanup(); resolve(null); }
+        }
+      }
+      function onRetry() { go(); }
+      function onOnline() { if (!box.retry.hidden) go(); }
+      function onCancel() { upl.cancel(job); box.hide(); cleanup(); resolve(null); }
+      function cleanup() { box.retry.removeEventListener('click', onRetry); window.removeEventListener('online', onOnline); box.cancel.removeEventListener('click', onCancel); }
+      box.retry.addEventListener('click', onRetry); window.addEventListener('online', onOnline); box.cancel.addEventListener('click', onCancel);
+      go();
+    });
+  }
+
+  /* ---------- Galería: varias fotos, ordenar arrastrando o con flechas, alt obligatorio ---------- */
+  document.querySelectorAll('[data-galfield]').forEach(function (field) {
+    var ol = q(field, '[data-gal-items]'), tpl = q(field, '[data-gal-tpl]'), name = field.getAttribute('data-name'), max = +field.getAttribute('data-max') || 30;
+    var mode = q(field, '[data-gal-mode]'), site = q(field, '[data-gal-site]'), empty = q(field, '[data-gal-empty]'), box = upBox(field), dragging = null;
+    var upl = new Uploader(field.getAttribute('data-upload'), field.getAttribute('data-csrf'), box.ui);
+    function items() { return [].slice.call(ol.children); }
+    function reindex() {
+      var it = items();
+      it.forEach(function (li, i) {
+        li.querySelector('.item-n').textContent = i + 1;
+        li.querySelectorAll('[name]').forEach(function (el) { el.name = el.name.replace(/^(.*?)\[(?:\d+|__i__)\]/, function (m0, a) { return a === name ? name + '[' + i + ']' : m0; }); });
+        li.querySelectorAll('[id]').forEach(function (el) { el.id = el.id.replace(/-(\d+|__i__)-/, '-' + i + '-'); });
+        li.querySelectorAll('label[for]').forEach(function (l) { l.htmlFor = l.htmlFor.replace(/-(\d+|__i__)-/, '-' + i + '-'); });
+        li.querySelector('[data-gal-up]').disabled = i === 0; li.querySelector('[data-gal-down]').disabled = i === it.length - 1;
+      });
+      empty.hidden = it.length > 0 || !!(site && !site.hidden);
+    }
+    function add(m) {
+      var wrap = document.createElement('ol'); wrap.innerHTML = tpl.innerHTML.replace(/__i__/g, String(items().length));
+      var li = wrap.firstElementChild; ol.appendChild(li);
+      q(li, '[data-gal-media]').value = m.id; q(li, '[data-gal-img]').src = m.thumb;
+      if (site) site.hidden = true; mode.value = 'own';
+      reindex(); return li;
+    }
+    ol.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return; var li = b.closest('li');
+      if (b.hasAttribute('data-gal-remove')) { if (window.confirm('¿Quitar esta foto de la galería?')) { li.remove(); reindex(); } }
+      else if (b.hasAttribute('data-gal-up') && li.previousElementSibling) { ol.insertBefore(li, li.previousElementSibling); reindex(); (b.disabled ? q(li, '[data-gal-down]') : b).focus(); }
+      else if (b.hasAttribute('data-gal-down') && li.nextElementSibling) { ol.insertBefore(li.nextElementSibling, li); reindex(); (b.disabled ? q(li, '[data-gal-up]') : b).focus(); }
+    });
+    ol.addEventListener('dragstart', function (e) { if (e.target.closest('input')) return; dragging = e.target.closest('li'); if (!dragging) return; dragging.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', ''); } catch (x) {} });
+    ol.addEventListener('dragover', function (e) {
+      if (!dragging) return; e.preventDefault();
+      var over = e.target.closest('li'); if (!over || over === dragging) return;
+      var r = over.getBoundingClientRect(), after = r.width > r.height * 1.5 ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2;
+      ol.insertBefore(dragging, after ? over.nextElementSibling : over);
+    });
+    ol.addEventListener('dragend', function () { if (dragging) { dragging.classList.remove('dragging'); dragging = null; reindex(); } });
+    field.querySelectorAll('[data-gal-file]').forEach(function (input) {
+      input.addEventListener('change', async function () {
+        var files = [].slice.call(input.files || []); input.value = '';
+        if (!files.length) return;
+        var room = max - items().length;
+        if (room <= 0) { box.error('Ya hay ' + max + ' fotos, que es el máximo. Quitá alguna para agregar otra.', false); return; }
+        if (files.length > room) { files = files.slice(0, room); window.alert('Solo entran ' + room + ' fotos más: subimos las primeras ' + room + '.'); }
+        var last = null;
+        for (var i = 0; i < files.length; i++) {
+          var f = files[i];
+          if (/^video\//.test(f.type)) { box.error('«' + f.name + '» es un video: acá van fotos.', false); continue; }
+          box.show(); box.ui.text('Preparando la foto ' + (i + 1) + ' de ' + files.length + '…');
+          var p = await prepare(f);
+          var job = { blob: p.blob, name: p.name, kind: 'image', fp: await fingerprint(p.blob) };
+          box.ui.text('Subiendo la foto ' + (i + 1) + ' de ' + files.length + ' (' + mb(p.blob.size) + ')…');
+          var m = await runJob(upl, box, job, files.length > 1 ? 'Fotos subidas. Escribí qué se ve en cada una y tocá «Guardar».' : 'Foto subida. Escribí qué se ve y tocá «Guardar».');
+          if (!m) break;
+          last = add(m);
+        }
+        if (last) { var a = last.querySelector('input[type=text]'); if (a) a.focus(); }
+      });
+    });
+    reindex();
+  });
+
+  /* ---------- Video: escritorio y celular, con el cuadro del póster ---------- */
+  function secs(v) { return (Math.round(v * 10) / 10).toFixed(1).replace('.', ','); }
+  document.querySelectorAll('[data-vidfield]').forEach(function (field) {
+    var limit = +field.getAttribute('data-secs') || 12;
+    field.querySelectorAll('[data-vslot]').forEach(function (slot) {
+      var video = q(slot, '[data-vid]'), note = q(slot, '[data-vnote]'), poster = q(slot, '[data-vposter]'), sec = q(slot, '[data-vsec]'), media = q(slot, '[data-vmedia]');
+      var remove = q(slot, '[data-vremove]'), pickLabel = q(slot, 'label.btn'), box = upBox(slot), siteSrc = video.getAttribute('src'), sitePoster = video.getAttribute('poster');
+      var upl = new Uploader(field.getAttribute('data-upload'), field.getAttribute('data-csrf'), box.ui);
+      if (!media.value) { siteSrc = video.getAttribute('src'); }
+      video.addEventListener('error', function () { if (media.value) note.textContent = 'Este navegador no puede mostrar el video (pasa con algunos del iPhone). Igual se procesa al publicar: escribí abajo en qué segundo querés el póster.'; }, true);
+      video.addEventListener('loadedmetadata', function () {
+        if (!media.value) return;
+        var d = video.duration || 0;
+        note.textContent = (d > limit + 0.5 ? 'Dura ' + secs(d) + ' s: en la web se usan los primeros ' + limit + '. ' : '') + 'Pausalo en el cuadro que quieras como póster y tocá «Usar este cuadro».';
+        var s = parseFloat((sec.value || '').replace(',', '.')); if (!isNaN(s)) { try { video.currentTime = Math.min(s, d); } catch (e) {} }
+      });
+      q(slot, '[data-vframe]').addEventListener('click', function () {
+        var t = video.currentTime || 0;
+        if (t >= limit) { window.alert('En la web se usan los primeros ' + limit + ' segundos: elegí un cuadro dentro de ese tramo.'); return; }
+        sec.value = secs(t); note.textContent = 'Póster: el cuadro del segundo ' + secs(t) + '. Falta tocar «Guardar».';
+      });
+      sec.addEventListener('change', function () { var s = parseFloat(sec.value.replace(',', '.')); if (!isNaN(s) && video.readyState) { try { video.currentTime = s; } catch (e) {} } });
+      remove.addEventListener('click', function () {
+        media.value = ''; sec.value = ''; poster.hidden = true; remove.hidden = true; pickLabel.textContent = 'Subir video';
+        if (siteSrc) { video.src = siteSrc; if (sitePoster) video.poster = sitePoster; note.textContent = 'Quitaste el video propio: se usa el que muestra hoy la web (o el de la otra versión). Tocá «Guardar» para confirmar.'; }
+        else { video.removeAttribute('src'); video.hidden = true; note.textContent = 'Sin video: se usa el otro (o la foto de respaldo). Tocá «Guardar» para confirmar.'; }
+      });
+      q(slot, '[data-vfile]').addEventListener('change', async function (ev) {
+        var input = ev.target, f = input.files && input.files[0]; input.value = '';
+        if (!f) return;
+        if (/^image\//.test(f.type)) { box.error('Eso es una foto: acá va un video (MP4 o MOV).', false); return; }
+        box.show(); box.ui.text('Preparando el video…');
+        var job = { blob: f, name: f.name, kind: 'video', fp: await fingerprint(f) };
+        box.ui.text('Subiendo ' + mb(f.size) + '… Puede tardar unos minutos: no cierres esta página.');
+        var m = await runJob(upl, box, job, 'Video subido. Elegí el cuadro del póster y tocá «Guardar».');
+        if (!m) return;
+        media.value = m.id; sec.value = ''; video.removeAttribute('poster'); video.hidden = false; video.src = m.url;
+        poster.hidden = false; remove.hidden = false; pickLabel.textContent = 'Cambiar video';
+        note.textContent = 'Video propio. Pausalo en el cuadro que quieras como póster y tocá «Usar este cuadro».';
+      });
+    });
+  });
+
+  // No dejar guardar ni salir mientras sube un archivo (se registra antes que el resto: fase de captura).
   document.addEventListener('submit', function (e) {
-    if (busy && e.target.querySelector('[data-imgfield]')) { e.preventDefault(); e.stopImmediatePropagation(); window.alert('Esperá a que termine de subir la foto.'); }
+    if (busy && e.target.querySelector('[data-imgfield],[data-galfield],[data-vidfield]')) { e.preventDefault(); e.stopImmediatePropagation(); window.alert('Esperá a que termine de subir el archivo.'); }
   }, true);
   window.addEventListener('beforeunload', function (e) { if (busy) { e.preventDefault(); e.returnValue = ''; } });
 })();

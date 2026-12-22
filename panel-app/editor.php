@@ -2,10 +2,11 @@
 /**
  * Motor de formularios del panel: cada campo declara su tipo, largo máximo y ayuda; el mismo esquema dibuja el
  * formulario y valida lo que llega (nunca se confía en el navegador). Tipos: text, textarea, url, email, number,
- * date, time, toggle, select, group, list, schedule.
+ * date, time, toggle, select, group, list, schedule; y con archivos o formato (editor_media.php): image, gallery, video, richtext.
  */
 declare(strict_types=1);
 defined('G_PANEL') or exit;
+require_once __DIR__ . '/editor_media.php';
 
 function ed_id(string $name): string { return 'f-' . trim(preg_replace('/[^a-z0-9_]+/i', '-', $name), '-'); }
 function ed_clean(string $v, bool $multi = false): string {
@@ -47,6 +48,10 @@ function ed_parse(array $fields, array $post, array &$errors, string $prefix = '
         if (count($items) > $max) $err("Como máximo $max " . ($f['item'] ?? 'elemento') . 's.');
         $out[$n] = $items; break;
       case 'schedule': $out[$n] = ed_parse_schedule(is_array($raw) ? $raw : [], $errors, $name); break;
+      case 'image': $out[$n] = ed_parse_image($f, is_array($raw) ? $raw : [], $errors, $name, $label); break;
+      case 'gallery': $out[$n] = ed_parse_gallery($f, is_array($raw) ? $raw : [], $errors, $name, $label); break;
+      case 'video': $out[$n] = ed_parse_video($f, is_array($raw) ? $raw : [], $errors, $name); break;
+      case 'richtext': $out[$n] = ed_parse_richtext($f, $raw, $errors, $name, $label); break;
       default:
         $v = is_string($raw) ? ed_clean($raw, $f['type'] === 'textarea') : '';
         $max = (int)($f['max'] ?? 200);
@@ -108,6 +113,10 @@ function ed_render_field(array $f, mixed $val, array $errors, string $prefix): v
   $aria = ' aria-describedby="' . $hid . ($err ? ' ' . $id . '-e' : '') . '"' . ($err ? ' aria-invalid="true"' : '');
   if ($type === 'hidden') { echo '<input type="hidden" name="' . h($name) . '" value="' . h((string)$val) . '">'; return; }
   echo '<div class="field' . ($err ? ' has-err' : '') . ($type === 'toggle' ? ' field-toggle' : '') . '">';
+  if (in_array($type, ['image', 'gallery', 'video'], true)) {
+    ('ed_render_' . $type)($f, $val, $errors, $name, $id);
+    echo '</div>'; return;
+  }
   if ($type === 'group') {
     echo '<fieldset class="group"><legend>' . h($f['label']) . '</legend>';
     if ($help) echo '<p class="hint">' . h($help) . '</p>';
@@ -118,6 +127,7 @@ function ed_render_field(array $f, mixed $val, array $errors, string $prefix): v
     echo '<label class="switch"><input type="checkbox" id="' . $id . '" name="' . h($name) . '" value="1"' . ($val ? ' checked' : '') . $aria . '><span class="track" aria-hidden="true"></span><span class="switch-text"><strong>' . h($f['label']) . '</strong></span></label>';
   } elseif ($type === 'list') { ed_render_list($f, is_array($val) ? $val : [], $errors, $name, $id); }
   elseif ($type === 'schedule') { ed_render_schedule(is_array($val) ? $val : [], $errors, $name); }
+  elseif ($type === 'richtext') { ed_render_richtext($f, $val, $name, $id, $aria); }
   else {
     echo '<label for="' . $id . '">' . h($f['label']) . (!empty($f['required']) ? '' : ' <span class="opt">(opcional)</span>') . '</label>';
     $max = (int)($f['max'] ?? 200); $v = is_scalar($val) ? (string)$val : '';

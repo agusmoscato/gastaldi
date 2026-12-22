@@ -27,3 +27,10 @@ export function GridIcon({ className }: { className?: string }) { return <svg vi
 export function WarehouseIcon({ className }: { className?: string }) { return <svg viewBox="0 0 24 24" {...L} className={className} aria-hidden="true"><path d="M3 10 12 4l9 6v10H3V10Z" /><path d="M8 20v-6h8v6M8 17h8" /></svg>; }
 export function ChatIcon({ className }: { className?: string }) { return <svg viewBox="0 0 24 24" {...L} className={className} aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.7 7.1L4 20l.9-4.1A8 8 0 1 1 20 12Z" /><path d="M9 11h6M9 14h4" /></svg>; }
 export function CalendarIcon({ className }: { className?: string }) { return <svg viewBox="0 0 24 24" {...L} className={className} aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="1" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>; }
+
+/** Íconos que el panel deja elegir (franja de datos y «Por qué Gastaldi»). Un nombre desconocido muestra la caja. */
+const BY_NAME = { grid: GridIcon, warehouse: WarehouseIcon, chat: ChatIcon, pin: PinIcon, calendar: CalendarIcon, box: BoxIcon, advice: AdviceIcon, truck: TruckIcon, volume: VolumeIcon } as const;
+export function IconByName({ name, className }: { name: string; className?: string }) {
+  const I = BY_NAME[name as keyof typeof BY_NAME] ?? BoxIcon;
+  return <I className={className} />;
+}

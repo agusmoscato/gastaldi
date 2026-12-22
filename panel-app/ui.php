@@ -28,9 +28,9 @@ function p_icon(string $name): string {
 function p_sections(): array {
   return [
     ['inicio',    'Inicio',               'home',     true,  false],
-    ['home',      'Página de inicio',     'building', false, false],
+    ['home',      'Página de inicio',     'building', true,  false],
     ['productos', 'Rubros y productos',   'box',      true,  false],
-    ['nosotros',  'Nosotros',             'users',    false, false],
+    ['nosotros',  'Nosotros',             'users',    true,  false],
     ['mayoristas','Mayoristas',           'truck',    false, false],
     ['contacto',  'Contacto y datos',     'phone',    true,  false],
     ['lista',     'Lista de consulta',    'list',     false, false],

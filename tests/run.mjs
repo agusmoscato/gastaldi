@@ -37,6 +37,9 @@ let srv = await startServer();
 for (const b of browsers) { console.log(`\n=== FASE base · ${b} ===`); ok = suite("base", b) && ok; }
 srv.kill();
 
+// ---- Videos del panel (pipeline de publicación, sin servidor)
+{ console.log("\n=== Videos del panel ==="); const r = spawnSync(process.execPath, ["--test", "--test-timeout=900000", join(T, "video.test.mjs")], { cwd: ROOT, stdio: "inherit" }); ok = r.status === 0 && ok; }
+
 // ---- Fase panel (/admin): servidor propio, carpeta privada vacía y config de prueba aparte
 {
   const PPORT = 3291, PDATA = join(DATA, "panel"); mkdirSync(PDATA, { recursive: true });

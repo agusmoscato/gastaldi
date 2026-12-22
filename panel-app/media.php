@@ -89,11 +89,11 @@ function pm_process_image(string $src, array $sn, string $dstBase): array {
   if (!$info) throw new RuntimeException('No pudimos leer esa foto. Probá con otra o guardala como JPG.');
   [$w, $h] = $info;
   if ($w < 1 || $h < 1 || $w * $h > 120_000_000) throw new RuntimeException('Esa foto es enorme. Achicala antes de subirla (alcanza con 3000 px de lado).');
-  if ($w * $h * 5 > pm_memory_limit() * 0.7) throw new RuntimeException('La foto es demasiado pesada para procesarla. Achicala o sacala de nuevo con menos resolución.');
+  if ($w * $h * 9 > pm_memory_limit() * 0.8) throw new RuntimeException('La foto es demasiado pesada para procesarla. Achicala o sacala de nuevo con menos resolución.');
   $im = @imagecreatefromstring($bytes);
   if (!$im) throw new RuntimeException('No pudimos leer esa foto. Probá con otra o guardala como JPG.');
   $im = pm_orient($im, $bytes, $sn['mime']);
-  $im = pm_scale($im, P_IMG_MAX_SIDE);
+  $sc = pm_scale($im, P_IMG_MAX_SIDE); if ($sc !== $im) { imagedestroy($im); $im = $sc; }   // liberar el original enseguida
   $alpha = $sn['ext'] === 'png' && ((ord($bytes[25] ?? "\0") & 4) === 4 || str_contains(substr($bytes, 0, 4096), 'tRNS'));
   $ext = $alpha ? 'png' : 'jpg';
   $path = "$dstBase.$ext";

@@ -145,6 +145,34 @@
     upd();
   });
 
+  // Texto con formato (historia de Nosotros): negrita, listas y links. El servidor vuelve a limpiar todo al guardar.
+  document.querySelectorAll('[data-rte]').forEach(function (rte) {
+    var src = rte.parentNode.querySelector('[data-rte-src]'), area = rte.querySelector('[data-rte-area]');
+    rte.hidden = false; src.hidden = true;
+    var tpl = document.createElement('template'); tpl.innerHTML = src.value || '<p><br></p>';   // ya viene limpio del servidor
+    area.appendChild(tpl.content);
+    var sync = function () { src.value = area.innerHTML; };
+    try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) {}
+    area.addEventListener('input', sync);
+    area.addEventListener('paste', function (e) {   // se pega solo el texto (sin colores ni letras de otro lado)
+      var t = (e.clipboardData || window.clipboardData).getData('text/plain'); if (!t) return;
+      e.preventDefault(); document.execCommand('insertText', false, t);
+    });
+    rte.querySelector('.rte-bar').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-cmd]'); if (!b) return;
+      var cmd = b.getAttribute('data-cmd'); area.focus();
+      if (cmd === 'link') {
+        var sel = window.getSelection(); if (!sel || sel.isCollapsed) { window.alert('Primero marcá el texto que va a ser link.'); return; }
+        var u = window.prompt('Dirección del link (https://…, mailto:… o tel:…):', 'https://'); if (!u) return;
+        u = u.trim(); if (/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(u)) u = 'mailto:' + u;
+        if (!/^(https:\/\/\S+|mailto:\S+|tel:\+?[0-9 ()-]+|\/\S*)$/i.test(u)) { window.alert('El link tiene que empezar con https://, mailto: o tel:'); return; }
+        document.execCommand('createLink', false, u);
+      } else document.execCommand(cmd, false, null);
+      sync();
+    });
+    area.closest('form').addEventListener('submit', sync, true);
+  });
+
   // Vista previa de Google (SEO)
   document.querySelectorAll('form[data-seo]').forEach(function (form) {
     form.querySelectorAll('fieldset.group').forEach(function (fs) {

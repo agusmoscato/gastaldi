@@ -869,3 +869,179 @@ test("etapa 4 · build: el producto nuevo, su foto optimizada y su punto de foco
     build();   // deja out/ como estaba
   }
 });
+
+/* =============================== Etapa 5: Inicio y Nosotros =============================== */
+/** Objeto → campos de formulario como los arma el navegador (a[b][0][c]). true → "1"; false y null no se mandan. */
+const toForm = (o, pre = "", f = {}) => {
+  for (const [k, v] of Object.entries(o)) {
+    const n = pre ? `${pre}[${k}]` : k;
+    if (v === null || v === false || v === undefined) continue;
+    if (typeof v === "object") toForm(v, n, f); else f[n] = v === true ? "1" : String(v);
+  }
+  return f;
+};
+const seedSec = (file, sec) => structuredClone(seed(file)[sec]);
+const tinyVideo = (secs = 3) => { const f = join(DATA, `v${secs}.mp4`); execFileSync(require_ffmpeg(), ["-v", "error", "-y", "-f", "lavfi", "-i", `testsrc2=size=640x360:rate=24:duration=${secs}`, "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", f]); return readFileSync(f); };
+function require_ffmpeg() { return execFileSync(process.execPath, ["-e", "process.stdout.write(require('ffmpeg-static'))"], { cwd: ROOT, encoding: "utf8" }); }
+const S5 = {};   // ids de lo que se sube en estas pruebas (lo usa la prueba del build)
+
+test("etapa 5 · sin ediciones, inicio.json y nosotros.json exportados son idénticos a content/data", () => {
+  const ex = doExport();
+  for (const f of ["inicio.json", "nosotros.json"]) assert.deepEqual(ex(f), seed(f), f);
+  assert.equal(ex("panel-media.json").filter((m) => m.kind === "video").length, 0);
+});
+
+test("etapa 5 · Página de inicio y Nosotros: con sesión, todas las secciones, y el empleado también edita", async () => {
+  const anon = new C();
+  for (const p of ["home", "nosotros"]) assert.match(loc(await anon.req(`/admin/?p=${p}`)), /p=login/);
+  const o = await ownerClient();
+  const home = (await o.req("/admin/?p=home")).text_;
+  for (const id of ["portada", "franja", "ventana", "laser", "porque", "galeria", "cta"]) assert.match(home, new RegExp(`<section class="card sec" id="${id}"`), id);
+  assert.match(home, /data-vidfield/); assert.match(home, /data-galfield/); assert.match(home, /Cuadrícula \(rubros\)/);
+  const nos = (await o.req("/admin/?p=nosotros")).text_;
+  for (const id of ["historia", "n-fotos", "n-video", "n-local", "n-zona", "equipo"]) assert.match(nos, new RegExp(`id="${id}"`), id);
+  assert.match(nos, /data-rte/); assert.match(nos, /Nombre \(opcional\)/);
+  assert.match(home, /La web muestra hoy estas \d+ fotos|No hay fotos/, "galería sin fotos propias: se ven las de hoy (o el aviso)");
+  const st = await staffClient();
+  const r = await section(st, "n-zona", toForm({ ...seedSec("nosotros.json", "zona"), activo: false }), "nosotros");
+  assert.equal(r.status, 303, JSON.stringify(r.errs)); assert.equal(doExport()("nosotros.json").zona.activo, false);
+});
+
+test("etapa 5 · textos de Inicio: validación, franja con {rubros} y «Desde 1970», corte láser con sus 4 cajitas, «Por qué Gastaldi»", async () => {
+  const o = await ownerClient();
+  const p = seedSec("inicio.json", "portada");
+  let r = await section(o, "portada", toForm({ ...p, titulo: "" }), "home"); assert.equal(r.status, 200); assert.ok(r.errs.some((e) => /Completá «Título»/.test(e)), r.errs.join());
+  r = await section(o, "portada", toForm({ ...p, botonProductos: "x".repeat(40) }), "home"); assert.ok(r.errs.some((e) => /demasiado largo/.test(e)));
+  r = await section(o, "portada", toForm({ ...p, titulo: "Materiales para tu obra en Giles" }), "home"); assert.equal(r.status, 303, JSON.stringify(r.errs));
+  assert.equal(doExport()("inicio.json").portada.titulo, "Materiales para tu obra en Giles");
+  const fr = seedSec("inicio.json", "franja");
+  r = await section(o, "franja", toForm({ items: fr.items.map((i) => ({ ...i, activo: false })) }), "home"); assert.ok(r.errs.some((e) => /al menos un dato prendido/.test(e)));
+  r = await section(o, "franja", toForm({ items: fr.items.map((i, n) => ({ ...i, icono: n === 0 ? "<script>" : i.icono })) }), "home"); assert.ok(r.errs.some((e) => /Elegí una opción/.test(e)));
+  r = await section(o, "franja", toForm({ items: fr.items.map((i) => ({ ...i, activo: true })) }), "home"); assert.equal(r.status, 303, JSON.stringify(r.errs));
+  const exFr = doExport()("inicio.json").franja.items;
+  assert.equal(exFr.length, 5); assert.ok(exFr.every((i) => i.activo)); assert.equal(exFr[0].titulo, "{rubros} rubros"); assert.equal(exFr[4].titulo, "Desde 1970");
+  const la = seedSec("inicio.json", "laser");
+  r = await section(o, "laser", toForm({ ...la, cajas: la.cajas.slice(0, 3) }), "home"); assert.ok(r.errs.some((e) => /al menos 4/.test(e)), r.errs.join());
+  r = await section(o, "laser", toForm({ ...la, activo: false, cajas: [la.cajas[1], la.cajas[0], la.cajas[2], la.cajas[3]] }), "home"); assert.equal(r.status, 303, JSON.stringify(r.errs));
+  const exLa = doExport()("inicio.json").laser; assert.equal(exLa.activo, false); assert.equal(exLa.cajas[0].titulo, "Tu diseño");
+  r = await section(o, "porque", toForm({ items: [{ icono: "truck", titulo: "Entrega en obra", texto: "Llevamos el material a tu obra en Giles y la zona." }, { icono: "advice", titulo: "Asesoramiento", texto: "Te ayudamos a elegir." }] }), "home");
+  assert.equal(r.status, 303, JSON.stringify(r.errs));
+  assert.deepEqual(doExport()("inicio.json").porque.items.map((i) => i.icono), ["truck", "advice"]);
+});
+
+test("etapa 5 · historia con formato: queda solo negrita, cursiva, párrafos, listas y links seguros", async () => {
+  const o = await ownerClient();
+  const dirty = `<p>Hola <b>negrita</b> e <i>itálica</i></p><div>Div como párrafo</div><script>alert(1)</script><p onclick="x()" style="color:red">Click <a href="javascript:alert(2)">malo</a> <a href="https://egastaldi.com.ar/productos/" onmouseover="y()">bueno</a> <a href="mailto:ventas@egastaldi.com.ar">mail</a> <a href="//evil.example">sin esquema</a></p><ul><li>uno</li><li style="color:red">dos <span class="x">tres</span></li></ul><img src=x onerror=alert(3)><iframe src="https://evil.example"></iframe><h2>Título suelto</h2>`;
+  let r = await section(o, "historia", { titulo: "Una empresa familiar", html: dirty }, "nosotros"); assert.equal(r.status, 303, JSON.stringify(r.errs));
+  const html = doExport()("nosotros.json").historia.html;
+  assert.equal(html, '<p>Hola <strong>negrita</strong> e <em>itálica</em></p><p>Div como párrafo</p><p>Click malo <a href="https://egastaldi.com.ar/productos/" rel="noopener noreferrer" target="_blank">bueno</a> <a href="mailto:ventas@egastaldi.com.ar">mail</a> sin esquema</p><ul><li>uno</li><li>dos tres</li></ul><p>Título suelto</p>');
+  r = await section(o, "historia", { titulo: "Una empresa familiar", html: "<p> </p><script>x</script>" }, "nosotros"); assert.ok(r.errs.some((e) => /Completá «Texto»/.test(e)));
+  r = await section(o, "historia", { titulo: "Una empresa familiar", html: `<p>Gastaldi nació en <strong>1970</strong>, en San Andrés de Giles.</p><ul><li>Maderas</li><li>Materiales</li></ul>` }, "nosotros");
+  assert.equal(r.status, 303);
+  const page = (await o.req("/admin/?p=nosotros")).text_;
+  assert.match(page, /&lt;strong&gt;1970&lt;\/strong&gt;/, "en el panel el HTML va escapado dentro del textarea (el editor lo arma con JS)");
+});
+
+test("etapa 5 · fotos y galerías: alt obligatorio, orden, nombre opcional del equipo, y sin tocar la galería sigue la de hoy", async () => {
+  const o = await ownerClient();
+  const ids = [];
+  for (let i = 0; i < 4; i++) { const r = await uploadBuf(o, await noiseJpeg(900 + i * 10, 600), `g${i}.jpg`); assert.equal(r.status, 200, JSON.stringify(r.json)); ids.push(r.json.media.id); }
+  S5.fotos = ids;
+  // guardar el título sin fotos: «_mode=site» deja la galería como estaba (la de npm run media)
+  let r = await section(o, "galeria", { titulo: "Conocé el corralón", "fotos[_mode]": "site" }, "home"); assert.equal(r.status, 303, JSON.stringify(r.errs));
+  assert.equal(doExport()("inicio.json").galeria.fotos, null);
+  r = await section(o, "galeria", toForm({ titulo: "Conocé el corralón", fotos: { _mode: "own", 0: { media: ids[0], alt: "Frente" }, 1: { media: ids[1], alt: "" } } }), "home");
+  assert.equal(r.status, 200); assert.ok(r.errs.some((e) => /es obligatorio/.test(e)), r.errs.join());
+  r = await section(o, "galeria", toForm({ titulo: "Conocé el corralón", fotos: { _mode: "own", 0: { media: ids[2], alt: "Depósito de chapas" }, 1: { media: ids[0], alt: "Frente del local" }, 2: { media: ids[1], alt: "Playón" } } }), "home");
+  assert.equal(r.status, 303, JSON.stringify(r.errs));
+  assert.deepEqual(doExport()("inicio.json").galeria.fotos, [{ media: ids[2], alt: "Depósito de chapas" }, { media: ids[0], alt: "Frente del local" }, { media: ids[1], alt: "Playón" }]);
+  const page = (await o.req("/admin/?p=home")).text_; assert.ok(page.indexOf(ids[2]) < page.indexOf(ids[0]), "el panel las muestra en el orden guardado");
+  r = await section(o, "galeria", toForm({ titulo: "Conocé el corralón", fotos: { _mode: "own" } }), "home"); assert.equal(r.status, 303);
+  assert.deepEqual(doExport()("inicio.json").galeria.fotos, [], "vaciarla a propósito: la sección deja de mostrarse");
+  r = await section(o, "galeria", toForm({ titulo: "Conocé el corralón", fotos: { _mode: "own", 0: { media: ids[2], alt: "Depósito de chapas" }, 1: { media: ids[0], alt: "Frente del local" } } }), "home"); assert.equal(r.status, 303);
+  // equipo: nombre opcional
+  r = await section(o, "equipo", toForm({ activo: true, titulo: "El equipo", fotos: { _mode: "own", 0: { media: ids[3], alt: "El equipo en el mostrador", nombre: "Marcela y Juan" }, 1: { media: ids[1], alt: "En el depósito" } } }), "nosotros");
+  assert.equal(r.status, 303, JSON.stringify(r.errs));
+  assert.deepEqual(doExport()("nosotros.json").equipo.fotos, [{ media: ids[3], alt: "El equipo en el mostrador", nombre: "Marcela y Juan" }, { media: ids[1], alt: "En el depósito" }]);
+  // foto suelta: alt obligatorio (si no es de fondo), punto de foco, y un video no sirve como foto
+  const fo = { local: { media: ids[0], alt: "", fx: "", fy: "" }, deposito: { media: "", alt: "" }, aereas: { _mode: "site" } };
+  r = await section(o, "n-fotos", toForm(fo), "nosotros"); assert.ok(r.errs.some((e) => /qué se ve en la foto/.test(e)), r.errs.join());
+  const vid = await uploadBuf(o, pad("\0\0\0\x18ftypmp42\0\0\0\0isommp42", 30000), "x.mp4", "video");
+  r = await section(o, "n-fotos", toForm({ ...fo, local: { media: vid.json.media.id, alt: "x" } }), "nosotros"); assert.ok(r.errs.some((e) => /ya no está disponible/.test(e)));
+  r = await section(o, "n-fotos", toForm({ ...fo, local: { media: ids[0], alt: "El local sobre la Ruta 7", fx: "30", fy: "60" } }), "nosotros"); assert.equal(r.status, 303, JSON.stringify(r.errs));
+  const fx = doExport()("nosotros.json").fotos;
+  assert.deepEqual(fx.local, { media: ids[0], alt: "El local sobre la Ruta 7", foco: { x: 30, y: 60 } }); assert.equal(fx.deposito, null); assert.equal(fx.aereas, null);
+  r = await section(o, "ventana", toForm({ frase: "Ruta 7 km 98 · San Andrés de Giles", imagen: { media: ids[1], alt: "se ignora: es de fondo" } }), "home"); assert.equal(r.status, 303, JSON.stringify(r.errs));
+  assert.deepEqual(doExport()("inicio.json").ventana.imagen, { media: ids[1] });
+  const pm = doExport()("panel-media.json"); for (const id of ids) assert.ok(pm.some((m) => m.id === id && !m.kind), `${id} en la lista que procesa el build`);
+});
+
+test("etapa 5 · videos: uno solo sirve para escritorio y celular, el cuadro del póster se valida, y cada uso tiene sus claves", async () => {
+  const o = await ownerClient();
+  const up = await uploadBuf(o, tinyVideo(3), "portada.mp4", "video"); assert.equal(up.status, 200, JSON.stringify(up.json));
+  const id = up.json.media.id; S5.video = id;
+  const part = await o.req(`/admin/?p=media&id=${id}`, { headers: { Range: "bytes=0-99" } }); assert.equal(part.status, 206); assert.equal(part.headers.get("content-type"), "video/mp4");
+  const p = seedSec("inicio.json", "portada");
+  let r = await section(o, "portada", toForm({ ...p, video: { desktop: id, mobile: "", p_desktop: "15" } }), "home"); assert.ok(r.errs.some((e) => /entre el segundo 0 y el 12/.test(e)), r.errs.join());
+  r = await section(o, "portada", toForm({ ...p, video: { desktop: S5.fotos[0], mobile: "" } }), "home"); assert.ok(r.errs.some((e) => /ya no está disponible/.test(e)), "una foto no sirve como video");
+  r = await section(o, "portada", toForm({ ...p, titulo: "Materiales para tu obra en Giles", video: { desktop: id, mobile: "", p_desktop: "1,5" } }), "home"); assert.equal(r.status, 303, JSON.stringify(r.errs));
+  let ex = doExport();
+  assert.deepEqual(ex("inicio.json").portada.video, { desktop: `${id}-hero-desktop`, mobile: `${id}-hero-mobile` });
+  assert.deepEqual(ex("panel-media.json").find((m) => m.id === id), { id, kind: "video", ext: "mp4", sha256: dbq(`SELECT sha256 FROM media WHERE id='${id}'`), renders: [
+    { key: `${id}-hero-desktop`, uso: "hero", variante: "desktop", poster: 1.5 }, { key: `${id}-hero-mobile`, uso: "hero", variante: "mobile", poster: 1.5 }] });
+  const page = (await o.req("/admin/?p=home")).text_; assert.match(page, /value="1,5"/); assert.match(page, new RegExp(`\\?p=media&amp;id=${id}`));
+  // el mismo archivo en Nosotros: claves «local» (otro tope: 20 s)
+  r = await section(o, "n-video", toForm({ activo: true, titulo: "El local por dentro", video: { desktop: "", mobile: id, p_mobile: "18" } }), "nosotros"); assert.equal(r.status, 303, JSON.stringify(r.errs));
+  ex = doExport();
+  assert.deepEqual(ex("nosotros.json").video, { activo: true, titulo: "El local por dentro", video: { desktop: `${id}-local-desktop`, mobile: `${id}-local-mobile` } });
+  assert.equal(ex("panel-media.json").find((m) => m.id === id).renders.length, 4, "una sola entrada por archivo, con las 4 versiones");
+});
+
+test("etapa 5 · un video o una foto que falló al publicar se marca: aviso en el inicio del panel y la web sigue con lo anterior", async () => {
+  const o = await ownerClient();
+  const rep = join(DATA, "rep5.json"); writeFileSync(rep, JSON.stringify({ ok: [], failed: [{ id: S5.video, error: "el video pesa demasiado aun comprimido al máximo (más de 3 MB)" }] }));
+  php(join(process.env.GASTALDI_PRIVATE, "app/cli/media-report.php"), rep);
+  const ini = (await o.req("/admin/?p=inicio")).text_;
+  assert.match(ini, /no se pudieron publicar|no se pudo publicar/); assert.match(ini, /Inicio: Portada/); assert.match(ini, /Nosotros: Video «El local por dentro»/);
+  const home = (await o.req("/admin/?p=home")).text_; assert.match(home, /No pudimos procesar este video al publicar: el video pesa demasiado/);
+  assert.deepEqual(doExport()("inicio.json").portada.video, { desktop: null, mobile: null });
+  sql(`UPDATE media SET status='ready', error='' WHERE id='${S5.video}'`);   // para la prueba del build
+});
+
+test("etapa 5 · build: textos, fotos, video con su póster, galería, historia con formato y secciones apagadas llegan al HTML estático", { timeout: 900000 }, async () => {
+  const o = await ownerClient();
+  await section(o, "n-zona", toForm({ ...seedSec("nosotros.json", "zona"), activo: false }), "nosotros");
+  await section(o, "n-local", toForm({ ...seedSec("nosotros.json", "local"), texto: "Un solo local sobre la Ruta 7.\n\nCon depósito propio." }), "nosotros");
+  const tmp = join(DATA, "build-data5"); rmSync(tmp, { recursive: true, force: true });
+  php(join(process.env.GASTALDI_PRIVATE, "app/cli/export-content.php"), tmp);
+  const run = (cmd, args) => execFileSync(cmd, args, { cwd: ROOT, env: process.env, encoding: "utf8", stdio: "pipe", maxBuffer: 256 * 1024 * 1024 });
+  const build = () => { rmSync(join(ROOT, ".next/cache"), { recursive: true, force: true }); run(process.execPath, ["scripts/gen-php-data.mjs"]); run(process.execPath, [join(ROOT, "node_modules/next/dist/bin/next"), "build"]); };
+  const DATA_DIR = join(ROOT, "content/data"); const saved = {};
+  for (const f of readdirSync(tmp)) { const p = join(DATA_DIR, f); saved[f] = existsSync(p) ? readFileSync(p) : null; }
+  const manifest = join(ROOT, "content/media.panel.generated.json"); const savedManifest = existsSync(manifest) ? readFileSync(manifest) : null;
+  try {
+    for (const f of readdirSync(tmp)) writeFileSync(join(DATA_DIR, f), readFileSync(join(tmp, f)));
+    const out = run(process.execPath, ["scripts/panel-media.mjs", "--src", join(UP, "media")]);
+    assert.match(out, /videos del panel: 4 versiones generadas/, out);
+    const man = JSON.parse(readFileSync(manifest, "utf8"));
+    const hd = man.videos[`${S5.video}-hero-desktop`]; assert.ok(hd, out); assert.match(hd.posterWebp, /-p15\.webp$/);
+    assert.equal(man.videos[`${S5.video}-hero-mobile`].h, 360, "celular desde el video horizontal: recorte 9:16 al centro"); assert.equal(man.videos[`${S5.video}-hero-mobile`].w, 202);
+    build();
+    const idx = readFileSync(join(ROOT, "out/index.html"), "utf8");
+    assert.match(idx, />Materiales<\/span>/); assert.doesNotMatch(idx, /Todo para el campo y la construcción<\/h1>/);
+    assert.match(idx, new RegExp(`/media/p/v/${S5.video}-hero-desktop-p15\\.webp`), "póster del cuadro elegido en el HTML (LCP)");
+    assert.match(idx, new RegExp(`/media/p/${S5.fotos[2]}-640\\.avif`)); assert.match(idx, /alt="Depósito de chapas"/);
+    assert.match(idx, /Desde 1970/); assert.match(idx, /lg:grid-cols-5/);
+    assert.doesNotMatch(idx, /id="corte-laser"/, "corte láser apagado"); assert.match(idx, />Entrega en obra</);
+    const nos = readFileSync(join(ROOT, "out/nosotros/index.html"), "utf8");
+    assert.match(nos, /<strong>1970<\/strong>/); assert.match(nos, /<ul><li>Maderas<\/li><li>Materiales<\/li><\/ul>/);
+    assert.match(nos, />Marcela y Juan</); assert.doesNotMatch(nos, />Zona de entrega</);
+    assert.match(nos, /<p>Un solo local sobre la Ruta 7\.<\/p><p>Con depósito propio\.<\/p>/);
+    assert.match(nos, /object-position:30% 60%/);
+  } finally {
+    for (const [f, b] of Object.entries(saved)) { const p = join(DATA_DIR, f); if (b === null) rmSync(p, { force: true }); else writeFileSync(p, b); }
+    if (savedManifest === null) rmSync(manifest, { force: true }); else writeFileSync(manifest, savedManifest);
+    rmSync(join(ROOT, "public/media/p"), { recursive: true, force: true });
+    build();
+  }
+});

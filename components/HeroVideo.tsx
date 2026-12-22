@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { media, type Vid } from "@/content/media";
+import type { Img, Vid, VidPair } from "@/content/media";
+import { Photo } from "./Photo";
 import { useVideoChoice } from "@/lib/useVideoChoice";
 
 function Poster({ m, d, eager }: { m?: Vid; d?: Vid; eager?: boolean }) {
@@ -17,13 +18,16 @@ function Poster({ m, d, eager }: { m?: Vid; d?: Vid; eager?: boolean }) {
   );
 }
 
-/** Fondo del hero: poster (siempre) + video (solo si corresponde). Sin archivos cargados no renderiza nada. */
-export function HeroVideo() {
-  const v = useVideoChoice(media.hero);
+/**
+ * Fondo del hero: poster (siempre) + video (solo si corresponde). Sin archivos cargados no renderiza nada.
+ * `respaldo` (imagen elegida en el panel) reemplaza al póster: es lo que se ve mientras carga el video o si no carga.
+ */
+export function HeroVideo({ pair, respaldo }: { pair: VidPair; respaldo?: Img }) {
+  const v = useVideoChoice(pair);
   const [ready, setReady] = useState(false);
   return (
     <div className="hero-media absolute inset-0 -z-20">
-      <Poster m={media.hero.mobile} d={media.hero.desktop} eager />
+      {respaldo ? <Photo img={respaldo} alt="" fill priority className="-z-20 max-md:origin-bottom max-md:scale-[1.22]" /> : <Poster m={pair.mobile} d={pair.desktop} eager />}
       {v && (
         <video key={v.mp4 ?? v.webm} onPlaying={() => setReady(true)} autoPlay muted loop playsInline preload="auto" aria-hidden="true" tabIndex={-1} className={`absolute inset-0 -z-20 size-full object-cover max-md:origin-bottom max-md:scale-[1.22] transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}>
           {v.webm && <source src={v.webm} type="video/webm" />}

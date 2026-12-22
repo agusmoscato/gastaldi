@@ -27,16 +27,16 @@ function page_inicio(): void {
     if ($pend) echo '<p class="big">Tenés ' . count($pend) . ' ' . (count($pend) === 1 ? 'sección editada' : 'secciones editadas') . ' sin publicar.</p><p class="muted">' . h(implode(' · ', $names)) . '</p><p><button class="btn" type="button" disabled>Publicar cambios</button> <small class="muted">La publicación se habilita en una próxima etapa.</small></p>';
     else echo '<p class="big">No hay cambios pendientes.</p><p class="muted">Cuando edites algo vas a ver acá si se está publicando, cuándo fue la última vez y si hubo algún error.</p>';
     echo '</section>';
-    $bad = function_exists('cat_failed_items') ? cat_failed_items() : [];
+    $bad = array_merge(function_exists('cat_failed_items') ? cat_failed_items() : [], function_exists('ps_failed_items') ? ps_failed_items() : []);
     if ($bad) {
-      echo '<section class="card alert-card" role="alert"><h2>Hay ' . count($bad) . ' ' . (count($bad) === 1 ? 'foto que no se pudo' : 'fotos que no se pudieron') . ' publicar</h2><p class="muted">En la web sigue la foto anterior. Volvé a subirlas (desde el iPhone con «Elegir foto», o guardadas como JPG).</p><ul class="plain">';
-      foreach ($bad as $b) echo '<li><a href="' . p_url($b['kind'], ['id' => $b['id']]) . '">' . h($b['nombre']) . '</a></li>';
+      echo '<section class="card alert-card" role="alert"><h2>Hay ' . count($bad) . ' ' . (count($bad) === 1 ? 'foto que no se pudo' : 'fotos o videos que no se pudieron') . ' publicar</h2><p class="muted">En la web sigue la foto anterior. Volvé a subirlas (desde el iPhone con «Elegir foto», o guardadas como JPG).</p><ul class="plain">';
+      foreach ($bad as $b) echo '<li><a href="' . (isset($b['sid']) ? p_url($b['page']) . '#' . h($b['sid']) : p_url($b['kind'], ['id' => $b['id']])) . '">' . h($b['nombre']) . '</a></li>';
       echo '</ul></section>';
     }
     echo '<section class="quick" aria-label="Accesos rápidos"><h2>Accesos rápidos</h2><div class="quick-grid">'
        . '<a class="qa" href="' . p_url('producto', ['nuevo' => 1]) . '">' . p_icon('box') . 'Agregar producto</a>'
        . '<a class="qa" href="' . p_url('contacto') . '#horarios">' . p_icon('clock') . 'Cambiar horario</a>'
-       . '<span class="qa off">' . p_icon('upload') . 'Subir fotos a la galería<em>Próximamente</em></span>'
+       . '<a class="qa" href="' . p_url('home') . '#galeria">' . p_icon('upload') . 'Subir fotos a la galería</a>'
        . '<a class="qa" href="' . p_url('cuenta') . '">' . p_icon('user') . 'Cambiar mi contraseña</a></div></section>';
     echo '<section class="card"><h2>Últimos cambios</h2>';
     if (!$recent) echo '<p class="muted">Todavía no hay cambios registrados.</p>';

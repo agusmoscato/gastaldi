@@ -18,7 +18,9 @@ Todo el contenido vive en `/content`:
 | Número que usan los botones "Consultar" | `whatsapp.whatsappPrimary` (por defecto Línea 1) |
 | Rubros (nombre, descripción, orden, activo, foto) | **Panel → Rubros y productos** → exporta `content/data/rubros.json` (sin foto propia se usa la de `npm run media`) |
 | Productos (`rubroId`, nombre, descripción, `variantes`, `destacado`, `activo`, foto) | **Panel → Rubros y productos** → exporta `content/data/productos.json` |
-| Marcas / opiniones / galería | `marcas.ts`, `testimonios.ts`, `galeria.ts` (vacías = la sección se oculta) |
+| Inicio: portada (textos, video, imagen de respaldo), franja de datos, franja «Ruta 7 km 98», corte láser, «Por qué Gastaldi», galería, cierre | **Panel → Página de inicio** → exporta `content/data/inicio.json` (lo lee `content/inicio.ts`) |
+| Nosotros: historia (con formato), fotos del local/depósito/aéreas, video «El local por dentro», textos, equipo | **Panel → Nosotros** → exporta `content/data/nosotros.json` (lo lee `content/nosotros.ts`) |
+| Marcas / opiniones | `marcas.ts`, `testimonios.ts` (vacías = la sección se oculta) |
 | Verde de marca | Sale solo del logo (ver *Logo y verde de marca*). Sin logo: `--color-brand` en `app/globals.css` |
 | **Aviso de vacaciones** (texto + fechas) | `aviso` en `content/site.config.ts` |
 
@@ -139,7 +141,7 @@ PHP nativo + SQLite, sin Composer. El sitio público sigue siendo estático; el 
 
 ### Cómo viaja el contenido
 1. El cliente edita; cada sección se valida en el servidor (largos máximos, formatos) y se guarda en SQLite con sus **últimas 10 versiones** (restaurables desde la misma pantalla).
-2. `php gastaldi-private/app/cli/export-content.php <carpeta>` escribe `site.json`, `faq.json`, `seo.json`, `rubros.json`, `productos.json` y `panel-media.json` (en el repo: `content/data/`). Es lo que va a bajar el GitHub Action en la etapa de publicación; el build lee esos JSON y los textos salen en el HTML estático.
+2. `php gastaldi-private/app/cli/export-content.php <carpeta>` escribe `site.json`, `faq.json`, `seo.json`, `rubros.json`, `productos.json`, `inicio.json`, `nosotros.json` y `panel-media.json` (en el repo: `content/data/`). Es lo que va a bajar el GitHub Action en la etapa de publicación; el build lee esos JSON y los textos salen en el HTML estático.
 3. Excepción: **los mails de destino** de los formularios no pasan por el sitio estático (no deben estar en el JavaScript público). `api/_lib/mailer.php › g_recipient()` los lee de la base del panel y, si no hay uno válido, usa `mail_to` de `config.php`. Rigen en el momento, sin publicar.
 4. Horarios: grilla por día con hasta dos tramos. **Por defecto está vacía** (no se asume ningún día). El exportador agrupa días iguales ("Lunes a viernes") y arma los datos estructurados; sin horarios cargados la web invita a consultar por WhatsApp y no publica `openingHoursSpecification`.
 
@@ -169,6 +171,16 @@ php ~/domains/egastaldi.com.ar/gastaldi-private/app/cli/import-media.php ~/impor
 php ~/domains/egastaldi.com.ar/gastaldi-private/app/cli/import-media.php ~/import-fotos
 ```
 Lee `rubros/<slug>.jpg` y `productos/<id>.jpg`, con su `.alt.txt` si existe. Los 12 GB de originales no se suben: solo las fotos elegidas.
+También completa Inicio y Nosotros (solo lo que todavía no tiene fotos propias): `galeria/` → galería de Inicio; `dron/` → fotos aéreas de Nosotros (las 3 primeras) y fondo de la franja «Ruta 7 km 98»; `local/`, `deposito/`, `laser/`, `cta/` → la primera de cada carpeta; `equipo/` → el equipo. Sin `.alt.txt` usa un texto genérico («Foto del corralón Gastaldi»), que conviene revisar en el panel. **Los videos no se importan:** la web sigue con los ya procesados (`public/media/video-*`) hasta que el cliente suba uno desde el panel. Probado con `media-raw/fotos` completo: 42 fotos en ~18 s; una segunda corrida no importa nada.
+
+### Inicio y Nosotros (etapa 5)
+- Cada bloque es una sección del editor con sus 10 versiones. Textos con largos máximos; íconos de una lista cerrada (cuadrícula, galpón, chat, ubicación, calendario, caja, globo, camión, pila); datos de la franja y bloques de Nosotros prendibles/apagables (incluido «Desde 1970»); `{rubros}` en un dato de la franja se reemplaza por la cantidad de rubros; corte láser con exactamente 4 cajitas.
+- **Fotos sueltas** (respaldo de la portada, franja ventana, corte láser, cierre, local, depósito): mismo componente que en productos (cámara, achicado en el navegador, punto de foco). Las de fondo no piden texto alternativo; las demás sí. Sin foto propia, la web usa la de `npm run media`.
+- **Galerías** (Inicio, aéreas, equipo): subir varias, ordenar arrastrando o con flechas, quitar, texto alternativo **obligatorio** y nombre opcional en el equipo. Mientras no se carguen fotos propias, el panel muestra las que publica hoy la web y no las toca; vaciar una galería a propósito oculta la sección.
+- **Historia con formato:** editor simple (negrita, listas, links) sobre un `<textarea>` (sin JS se edita el HTML). El servidor la limpia con DOMDocument y una lista cerrada: `p`, `strong`, `em`, `ul`, `ol`, `li`, `br` y `a` con `https:`, `mailto:`, `tel:` o `/…` (los externos con `rel="noopener noreferrer"`). `lib/richtext.ts` la vuelve a revisar en el build y **falla** si aparece otra etiqueta o atributo.
+- **Videos (portada y «El local por dentro»):** escritorio y celular, subida en partes como las fotos (MP4 o MOV, también HEVC del iPhone). Si se sube uno solo, `scripts/panel-media.mjs` arma las dos versiones del mismo archivo: escritorio 16:9 a 1920 y celular 9:16 a 1080, recortando al centro. Mismos topes que `npm run media`: portada **< 3 MB y 12 s**, local < 5 MB y 20 s (MP4 H.264 con CRF creciente 28→40 + WebM VP9 con tope de bitrate; sin audio ni metadatos). **Póster:** en el panel se pausa el video en el cuadro elegido y se toca «Usar este cuadro» (o se escribe el segundo, para videos que el navegador no puede mostrar); el póster sale de ese cuadro, ya recortado como el video. Cambiar solo el póster regenera solo el póster (el nombre lleva el segundo, así no queda en caché el viejo). Un video que no entra en el tope ni con la compresión máxima queda en el reporte, se marca en el panel con el motivo y la web sigue con el anterior.
+- El export escribe en `panel-media.json` una entrada por video con sus versiones (`renders: [{ key: "<id>-hero-desktop", uso, variante, poster }]`); `inicio.json`/`nosotros.json` guardan solo las claves, y `content/media.panel.generated.json` queda `{ images, videos }`.
+- Probado: `tests/panel.test.mjs` (etapa 5: export idéntico sin ediciones, validaciones, limpieza del HTML, galerías, videos, avisos de error y build con todo en el HTML) y `tests/video.test.mjs` (un solo archivo → dos versiones, topes, póster y video imposible de comprimir).
 
 ### Instalar en Hostinger
 1. Subir el sitio como siempre y la carpeta privada **fuera** de `public_html`: `~/domains/egastaldi.com.ar/gastaldi-private/` (con `config.php`, `app/` y `.htaccess`).

@@ -31,7 +31,7 @@ function p_key_default(string $key): mixed {
     'faq' => p_seed('faq.json') ?? [],
     'seo' => p_seed('seo.json') ?? [],
     'mails' => ['contacto' => '', 'mayoristas' => ''],   // vacío = se usa mail_to de config.php
-    default => null,
+    default => function_exists('ps_default') ? ps_default($key) : null,
   };
 }
 
@@ -113,7 +113,15 @@ function p_export(): array {
   $site['googleBusinessUrl'] = (string)($redes['googleBusinessUrl'] ?? ''); unset($redes['googleBusinessUrl']);
   $site['redes'] = $redes;
   $site['aviso'] = p_content_get('site.aviso');
-  return ['site.json' => $site, 'faq.json' => p_content_get('faq'), 'seo.json' => p_content_get('seo')] + (function_exists('cat_export') ? cat_export() : []);
+  $out = ['site.json' => $site, 'faq.json' => p_content_get('faq'), 'seo.json' => p_content_get('seo')] + (function_exists('cat_export') ? cat_export() : []);
+  if (function_exists('ps_export')) {   // Inicio y Nosotros: sus fotos y videos se suman a la lista que procesa el build
+    [$files, $imgs, $videos] = ps_export();
+    $media = $out['panel-media.json'] ?? []; $have = array_flip(array_column($media, 'id'));
+    foreach ($imgs as $m) if (!isset($have[$m['id']])) $media[] = ['id' => $m['id'], 'ext' => $m['ext'], 'w' => (int)$m['w'], 'h' => (int)$m['h'], 'sha256' => $m['sha256'], 'status' => $m['status'], 'processed' => (bool)$m['processed']];
+    usort($media, fn($a, $b) => strcmp($a['id'], $b['id']));
+    $out = $files + $out; $out['panel-media.json'] = array_merge($media, $videos);
+  }
+  return $out;
 }
 function p_export_to(string $dir): array {
   if (!is_dir($dir) && !@mkdir($dir, 0750, true)) throw new RuntimeException("No se pudo crear $dir");

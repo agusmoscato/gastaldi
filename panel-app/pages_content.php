@@ -19,7 +19,8 @@ function ct_wa_visible(string $typed, string $num): string {
   return '+' . $num;
 }
 
-function ct_sections(): array {
+function ct_sections(): array { return ct_sections_contacto() + (function_exists('ps_sections') ? ps_sections() : []); }
+function ct_sections_contacto(): array {
   $anyPage = ['inicio' => 'Inicio', 'nosotros' => 'Nosotros', 'productos' => 'Productos', 'mayoristas' => 'Mayoristas', 'contacto' => 'Contacto'];
   $seoFields = [];
   foreach ($anyPage as $k => $label) $seoFields[] = ['name' => $k, 'type' => 'group', 'label' => "Página: $label", 'fields' => [

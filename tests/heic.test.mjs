@@ -46,7 +46,7 @@ test("HEIC real del iPhone (HEVC): sharp solo no lo abre, el respaldo con heif-c
   assert.equal(r.status, 0, "una foto rota no hace fallar la publicación");
   const rep = JSON.parse(readFileSync(report, "utf8")); const man = JSON.parse(readFileSync(manifest, "utf8"));
   assert.deepEqual(rep.ok, [A]); assert.equal(rep.failed.length, 1); assert.equal(rep.failed[0].id, B); assert.match(rep.failed[0].error, /no se pudo convertir la foto HEIC/);
-  assert.deepEqual(man[A].widths, [640, 1200]); assert.equal(man[A].h, 800); assert.equal(man[B], undefined);
+  assert.deepEqual(man.images[A].widths, [640, 1200]); assert.equal(man.images[A].h, 800); assert.equal(man.images[B], undefined);
   const f = join(out, `${A}-1200.webp`); assert.ok(existsSync(f) && existsSync(join(out, `${A}-640.avif`)));
   const meta = await sharp(f).metadata(); assert.equal(meta.exif, undefined, "sin EXIF ni GPS"); assert.equal(meta.width, 1200);
   const px = async (x) => [...(await sharp(f).extract({ left: x, top: 400, width: 1, height: 1 }).raw().toBuffer())];

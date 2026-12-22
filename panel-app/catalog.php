@@ -185,31 +185,8 @@ function cat_parse_image(array $post, array &$errors): array {
 }
 
 function cat_image_field(array $v, array $errors, string $fallback, string $fallbackText): void {
-  $mid = (string)($v['media_id'] ?? ''); $m = $mid !== '' ? pm_row($mid) : null;
-  $src = $m ? P_BASE . '?p=media&id=' . rawurlencode($mid) . '&v=thumb' : '';
-  $fx = $v['foco_x'] ?? null; $fy = $v['foco_y'] ?? null;
-  $err = $errors['media_id'] ?? ($m && $m['status'] === 'convert_failed' ? pm_failed_message($m) : null);
-  p_need_script('upload');
-  echo '<fieldset class="group imgfield' . ($err ? ' has-err' : '') . '" data-imgfield data-upload="' . h(P_BASE . '?p=upload') . '" data-csrf="' . h(p_csrf()) . '" data-fallback="' . h($fallback) . '">'
-     . '<legend>Foto</legend>'
-     . '<p class="hint">Desde el celular podés sacarla en el momento. La achicamos antes de subirla y le quitamos los datos ocultos (ubicación GPS incluida).</p>'
-     . '<div class="img-stage"' . ($src || $fallback ? '' : ' hidden') . ' data-stage>'
-     . '<div class="img-box" data-focus-box tabindex="0" role="slider" aria-label="Punto de foco de la foto: tocá la parte más importante. Con las flechas también se mueve." aria-valuetext="' . h($fx === null ? 'centro' : 'horizontal ' . (int)$fx . '%, vertical ' . (int)$fy . '%') . '">'
-     . '<img data-img src="' . h($src ?: $fallback) . '" alt=""><span class="focus-dot" data-dot' . ($src ? '' : ' hidden') . '></span></div>'
-     . '<div class="crops" data-crops' . ($src ? '' : ' hidden') . '><span class="crop-label">Así se recorta</span><div class="crop crop-sq"><img alt="" src="' . h($src) . '"></div><div class="crop crop-wide"><img alt="" src="' . h($src) . '"></div></div>'
-     . '</div>'
-     . '<p class="muted img-note" data-note>' . ($src ? 'Tocá la foto para elegir qué parte no se puede cortar.' : h($fallbackText)) . '</p>'
-     . '<div class="img-actions">'
-     . '<input type="file" id="img-cam" class="sr-only" accept="image/*" capture="environment" data-file><label class="btn btn-ghost sm" for="img-cam">Sacar foto</label>'
-     . '<input type="file" id="img-pick" class="sr-only" accept="image/jpeg,image/png,image/webp,image/avif" data-file><label class="btn btn-ghost sm" for="img-pick">Elegir foto</label>'
-     . '<button type="button" class="btn btn-ghost sm" data-img-remove' . ($src ? '' : ' hidden') . '>Quitar foto</button></div>'
-     . '<div class="up" data-up hidden><progress max="100" value="0" data-bar></progress><span class="up-text" data-up-text role="status" aria-live="polite"></span>'
-     . '<button type="button" class="btn sm" data-up-retry hidden>Reintentar</button><button type="button" class="btn btn-ghost sm" data-up-cancel>Cancelar</button></div>'
-     . ($err ? '<small class="err" role="alert">' . h($err) . '</small>' : '')
-     . '<input type="hidden" name="media_id" value="' . h($m ? $mid : '') . '" data-media>'
-     . '<input type="hidden" name="foco_x" value="' . h($fx === null ? '' : (string)$fx) . '" data-fx><input type="hidden" name="foco_y" value="' . h($fy === null ? '' : (string)$fy) . '" data-fy>';
-  ed_render_field(['name' => 'alt', 'type' => 'text', 'label' => 'Qué se ve en la foto', 'max' => 140, 'help' => 'Para Google y para personas que no ven la imagen. Ejemplo: «Pila de chapas acanaladas en el depósito».'], $v['alt'] ?? '', $errors, '');
-  echo '</fieldset>';
+  pm_image_widget(['names' => ['media_id', 'alt', 'foco_x', 'foco_y'], 'ids' => 'img', 'value' => [(string)($v['media_id'] ?? ''), (string)($v['alt'] ?? ''), $v['foco_x'] ?? null, $v['foco_y'] ?? null],
+    'err' => $errors['media_id'] ?? null, 'fallback' => $fallback, 'fallbackText' => $fallbackText, 'legend' => 'Foto', 'errors' => $errors]);
 }
 
 /* ====================== Guardado ====================== */

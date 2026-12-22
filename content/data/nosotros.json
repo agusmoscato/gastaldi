@@ -1,0 +1,34 @@
+{
+  "historia": {
+    "titulo": "Una empresa familiar",
+    "html": "<p>Gastaldi nació en 1970, cuando Enrique Humberto Gastaldi empezó a trabajar la madera en el mismo predio donde hoy está el corralón. En los años 80 sumó materiales de construcción, y desde 2010 incorporó hierros, chapas, instalaciones, construcción en seco y calefacción.</p><p>Hoy la empresa sigue en manos de la familia, con atención personalizada y asesoramiento para cada obra.</p>"
+  },
+  "fotos": {
+    "local": null,
+    "deposito": null,
+    "aereas": null
+  },
+  "video": {
+    "activo": true,
+    "titulo": "El local por dentro",
+    "video": {
+      "desktop": null,
+      "mobile": null
+    }
+  },
+  "local": {
+    "activo": true,
+    "titulo": "El local y el depósito",
+    "texto": "Un solo local sobre la Ruta 7, con depósito propio para tener stock de todos los rubros."
+  },
+  "zona": {
+    "activo": true,
+    "titulo": "Zona de entrega",
+    "texto": "Entregamos en San Andrés de Giles y la zona. Consultanos por tu localidad."
+  },
+  "equipo": {
+    "activo": true,
+    "titulo": "El equipo",
+    "fotos": null
+  }
+}

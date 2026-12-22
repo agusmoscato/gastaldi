@@ -1,0 +1,110 @@
+{
+  "portada": {
+    "ubicacion": "Ruta 7 km 98 · San Andrés de Giles",
+    "titulo": "Todo para el campo y la construcción",
+    "subtitulo": "Corralón de materiales con todo en un solo lugar. Consultá disponibilidad y precio por WhatsApp.",
+    "botonWhatsapp": "Consultar por WhatsApp",
+    "botonProductos": "Ver productos",
+    "video": {
+      "desktop": null,
+      "mobile": null
+    },
+    "respaldo": null
+  },
+  "franja": {
+    "items": [
+      {
+        "icono": "grid",
+        "titulo": "{rubros} rubros",
+        "bajada": "en un solo lugar",
+        "activo": true
+      },
+      {
+        "icono": "warehouse",
+        "titulo": "Depósito propio",
+        "bajada": "con stock",
+        "activo": true
+      },
+      {
+        "icono": "chat",
+        "titulo": "WhatsApp",
+        "bajada": "dos líneas de atención",
+        "activo": true
+      },
+      {
+        "icono": "pin",
+        "titulo": "Ruta 7 km 98",
+        "bajada": "San Andrés de Giles",
+        "activo": true
+      },
+      {
+        "icono": "calendar",
+        "titulo": "Desde 1970",
+        "bajada": "empresa familiar",
+        "activo": false
+      }
+    ]
+  },
+  "ventana": {
+    "frase": "Ruta 7 km 98 · San Andrés de Giles",
+    "imagen": null
+  },
+  "laser": {
+    "activo": true,
+    "titulo": "Corte láser de chapa",
+    "texto": "Cortamos chapa laminada de todos los espesores, hasta 12 mm, según tu diseño y con material propio. Tenemos un catálogo de chapas decorativas como inspiración, pero hacemos lo que vos pidas.",
+    "cajas": [
+      {
+        "titulo": "Hasta 12 mm",
+        "bajada": "de espesor"
+      },
+      {
+        "titulo": "Tu diseño",
+        "bajada": "o el de nuestro catálogo"
+      },
+      {
+        "titulo": "Material propio",
+        "bajada": "chapa laminada"
+      },
+      {
+        "titulo": "A medida",
+        "bajada": "cantidades a pedido"
+      }
+    ],
+    "boton": "Consultá tu diseño por WhatsApp",
+    "imagen": null
+  },
+  "porque": {
+    "items": [
+      {
+        "icono": "box",
+        "titulo": "Todo en un solo lugar",
+        "texto": "Construcción tradicional y en seco, terminaciones y campo, en el mismo corralón."
+      },
+      {
+        "icono": "advice",
+        "titulo": "Asesoramiento",
+        "texto": "Personal capacitado para ayudarte a elegir el material justo."
+      },
+      {
+        "icono": "truck",
+        "titulo": "Entrega en obra",
+        "texto": "Consultanos por la entrega en tu zona."
+      },
+      {
+        "icono": "volume",
+        "titulo": "Venta mayorista",
+        "texto": "Precio por volumen para constructoras, arquitectos y corralones."
+      }
+    ]
+  },
+  "galeria": {
+    "titulo": "Conocé el corralón",
+    "fotos": null
+  },
+  "cta": {
+    "titulo": "¿Qué necesitás para tu obra?",
+    "boton": "Consultar por WhatsApp",
+    "imagen": null
+  }
+}

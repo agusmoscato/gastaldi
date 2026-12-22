@@ -13,6 +13,7 @@ require __DIR__ . '/pages_auth.php';
 require __DIR__ . '/pages_app.php';
 require __DIR__ . '/pages_content.php';
 require __DIR__ . '/catalog.php';
+require __DIR__ . '/pages_site.php';
 
 if (empty(p_cfg()['hmac_secret'])) { http_response_code(500); p_render_error('Falta la configuración', 'El panel no encuentra gastaldi-private/config.php. Avisá a Moscode.'); }
 if (!in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET', 'HEAD', 'POST'], true)) { http_response_code(405); header('Allow: GET, POST'); exit; }
@@ -22,7 +23,7 @@ p_session_start();
 
 $page = (string)($_GET['p'] ?? '');
 $public = ['login', 'forgot', 'reset'];
-$private = ['inicio', 'cuenta', 'usuarios', 'historial', 'pronto', 'contacto', 'seo', 'productos', 'producto', 'rubro'];
+$private = ['inicio', 'cuenta', 'usuarios', 'historial', 'pronto', 'contacto', 'seo', 'productos', 'producto', 'rubro', 'home', 'nosotros'];
 
 if ($page === 'logout') page_logout();
 if (in_array($page, $public, true)) { ('page_' . $page)(); exit; }
