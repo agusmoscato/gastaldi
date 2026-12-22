@@ -19,6 +19,7 @@ import { HeroVideo } from "./HeroVideo";
 import { ScrollCue } from "./ScrollCue";
 import { JsonLd } from "./JsonLd";
 import { abs } from "@/lib/seo";
+import { Horarios } from "./Horarios";
 
 const TITULO = "Todo para el campo y la construcción".split(" ");
 
@@ -192,7 +193,7 @@ export function Ubicacion() {
         <div>
           <SectionTitle>Visitanos en San Andrés de Giles</SectionTitle>
           <address className="text-xl not-italic">{d.calle}<br />{d.localidad}, {d.provincia}</address>
-          <p className="mt-4 text-lg">{s.horarios.confirmados && <><strong>{s.horarios.dias}</strong><br /></>}{s.horarios.tramos.join(" y ")} hs</p>
+          <Horarios className="mt-4 text-lg" strong />
           <a href={d.mapsUrl} target="_blank" rel="noopener noreferrer" className="btn btn-dark mt-8"><PinIcon className="size-5" />Cómo llegar</a>
         </div>
         <div className="aspect-[4/3] w-full bg-arena lg:aspect-auto lg:min-h-80">

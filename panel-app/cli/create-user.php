@@ -3,14 +3,16 @@
  * Crea (o resetea) un usuario del panel desde SSH. Imprime una contraseña temporal UNA sola vez;
  * el usuario tiene que cambiarla al primer ingreso.
  *
- *   php public_html/admin/_inc/cli/create-user.php dueño@mail.com "Nombre" owner
- *   php public_html/admin/_inc/cli/create-user.php soporte@moscode.com.ar "Moscode" moscode
+ *   php ~/domains/egastaldi.com.ar/gastaldi-private/app/cli/create-user.php dueño@mail.com "Nombre" owner
+ *   php ~/domains/egastaldi.com.ar/gastaldi-private/app/cli/create-user.php soporte@moscode.com.ar "Moscode" moscode
  *   php ... create-user.php email --reset      (nueva contraseña temporal para un usuario existente)
  * Roles: owner | staff | moscode
  */
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 define('G_PANEL', true);
+// Raíz web: GASTALDI_WEB, o la carpeta public_html hermana de la privada (donde vive este código).
+define('G_WEB', rtrim(getenv('GASTALDI_WEB') ?: dirname(__DIR__, 2) . '/../public_html', '/\\'));
 require dirname(__DIR__) . '/core.php';
 date_default_timezone_set('America/Argentina/Buenos_Aires');
 

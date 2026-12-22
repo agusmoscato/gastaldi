@@ -32,9 +32,9 @@ function p_sections(): array {
     ['productos', 'Rubros y productos',   'box',      false, false],
     ['nosotros',  'Nosotros',             'users',    false, false],
     ['mayoristas','Mayoristas',           'truck',    false, false],
-    ['contacto',  'Contacto y datos',     'phone',    false, false],
+    ['contacto',  'Contacto y datos',     'phone',    true,  false],
     ['lista',     'Lista de consulta',    'list',     false, false],
-    ['seo',       'SEO',                  'search',   false, false],
+    ['seo',       'SEO',                  'search',   true,  false],
     ['usuarios',  'Usuarios',             'shield',    true,  true],
     ['historial', 'Historial',            'clock',    true,  false],
   ];
@@ -49,7 +49,7 @@ function p_flash_html(): string {
 function p_head(string $title): void {
   p_headers();
   echo '<!doctype html><html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="color-scheme" content="light">'
-     . '<title>' . h($title) . ' · Panel Gastaldi</title><link rel="icon" href="/brand/favicon.png"><link rel="stylesheet" href="' . P_BASE . 'assets/admin.css?v=' . @filemtime(dirname(__DIR__) . '/assets/admin.css') . '"></head>';
+     . '<title>' . h($title) . ' · Panel Gastaldi</title><link rel="icon" href="/brand/favicon.png"><link rel="stylesheet" href="' . P_BASE . 'assets/admin.css?v=' . @filemtime(G_WEB . '/admin/assets/admin.css') . '"></head>';
 }
 
 /** Páginas públicas (login, recuperar): tarjeta centrada. */
@@ -58,7 +58,7 @@ function p_auth_page(string $title, callable $body): void {
   echo '<body class="auth"><main class="auth-card"><img class="auth-logo" src="/brand/logo.svg" alt="Gastaldi Campo y Construcción" width="220" height="66">';
   echo p_flash_html();
   $body();
-  echo '</main><script src="' . P_BASE . 'assets/admin.js?v=' . @filemtime(dirname(__DIR__) . '/assets/admin.js') . '" defer></script></body></html>';
+  echo '</main><script src="' . P_BASE . 'assets/admin.js?v=' . @filemtime(G_WEB . '/admin/assets/admin.js') . '" defer></script></body></html>';
 }
 
 /** Páginas internas, con menú. */
@@ -96,7 +96,7 @@ function p_app_page(string $title, string $active, callable $body, ?string $lead
   echo '<li><a href="' . p_url('cuenta') . '">' . p_icon('user') . '<span>Mi cuenta</span></a></li></ul>'
      . '<form method="post" action="' . p_url('logout') . '">' . p_csrf_field() . '<button class="btn btn-ghost block" type="submit">Salir</button></form>'
      . '<button type="button" class="btn btn-ghost block sheet-close">Cerrar</button></div></div>';
-  echo '<script src="' . P_BASE . 'assets/admin.js?v=' . @filemtime(dirname(__DIR__) . '/assets/admin.js') . '" defer></script></body></html>';
+  echo '<script src="' . P_BASE . 'assets/admin.js?v=' . @filemtime(G_WEB . '/admin/assets/admin.js') . '" defer></script></body></html>';
 }
 
 function p_fmt_date(int $ts): string {

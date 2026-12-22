@@ -7,6 +7,7 @@ import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { pageMeta, PAGES, breadcrumb } from "@/lib/seo";
 import { JsonLd } from "@/components/JsonLd";
 import { faqs } from "./faq";
+import { Horarios } from "@/components/Horarios";
 import { PinIcon, InstagramIcon, FacebookIcon } from "@/components/Icons";
 
 export const metadata: Metadata = pageMeta(PAGES.contacto);
@@ -16,7 +17,7 @@ export default function Contacto() {
   return (
     <>
       <JsonLd data={breadcrumb([["Inicio", "/"], ["Contacto", "/contacto/"]])} />
-      <JsonLd data={{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }} />
+      {faqs.length > 0 && <JsonLd data={{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }} />}
       <section className="on-dark hatch bg-carbon text-white">
         <div className="mx-auto max-w-7xl px-4 py-14 md:px-8 md:py-20"><h1 className="display text-[2.3rem] min-[400px]:text-5xl md:text-7xl">Contacto</h1></div>
       </section>
@@ -25,7 +26,7 @@ export default function Contacto() {
           <div>
             <h2 className="display text-4xl">El local</h2>
             <address className="mt-2 text-lg not-italic">{d.calle}<br />{d.localidad}, {d.provincia}</address>
-            <p className="mt-3">{s.horarios.confirmados && <><strong>{s.horarios.dias}</strong><br /></>}{s.horarios.tramos.join(" y ")} hs</p>
+            <Horarios className="mt-3" strong />
             <a href={d.mapsUrl} target="_blank" rel="noopener noreferrer" className="btn btn-dark mt-4"><PinIcon className="size-5" />Cómo llegar</a>
           </div>
           <div>
@@ -52,7 +53,7 @@ export default function Contacto() {
           <ContactForm kind="contact" />
         </div>
       </section>
-      <section aria-labelledby="faq" className="bg-arena py-16 md:py-24">
+      {faqs.length > 0 && <section aria-labelledby="faq" className="bg-arena py-16 md:py-24">
         <div className="mx-auto max-w-4xl px-4 md:px-8">
           <h2 id="faq" className="display text-[1.85rem] min-[400px]:text-4xl md:text-6xl">Preguntas frecuentes</h2>
           <div className="mt-8 border-t-4 border-carbon">
@@ -64,7 +65,7 @@ export default function Contacto() {
             ))}
           </div>
         </div>
-      </section>
+      </section>}
     </>
   );
 }

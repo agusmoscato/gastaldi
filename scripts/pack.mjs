@@ -25,7 +25,7 @@ if (STAGING) {
   writeFileSync(join(dest, ".htaccess"), readFileSync(join(dest, ".htaccess"), "utf8") + '\n# VERSIÓN DE PRUEBA (build:staging)\n<IfModule mod_headers.c>\n  Header always set X-Robots-Tag "noindex, nofollow"\n</IfModule>\n');
   writeFileSync(join(dest, "api/_lib/staging.flag"), "staging\n");
 }
-for (const f of [".htaccess", "404.html", "index.html", ...(STAGING ? [] : ["sitemap.xml"]), "robots.txt", "api/.htaccess", "api/contacto.php", "api/mayorista.php", "api/token.php", "api/_lib/mailer.php", "api/_lib/site.php", "api/_lib/.htaccess", "admin/index.php", "admin/.htaccess", "admin/_inc/.htaccess", "admin/_inc/core.php", "admin/assets/admin.css"]) {
+for (const f of [".htaccess", "404.html", "index.html", ...(STAGING ? [] : ["sitemap.xml"]), "robots.txt", "api/.htaccess", "api/contacto.php", "api/mayorista.php", "api/token.php", "api/_lib/mailer.php", "api/_lib/site.php", "api/_lib/.htaccess", "admin/index.php", "admin/.htaccess", "admin/assets/admin.css"]) {
   if (!existsSync(join(dest, f))) throw new Error(`Falta ${f} en public_html`);
 }
 // Config privada: va FUERA de public_html. Se crea una sola vez, con una clave HMAC aleatoria. No se pisa si ya existe.
@@ -36,6 +36,12 @@ if (!existsSync(cfg)) {
   writeFileSync(join(priv, ".htaccess"), "Require all denied\n");
   console.log("✔ gastaldi-private/config.php creado (revisá mail_to / mail_from y subilo FUERA de public_html)");
 }
+// Código del panel: va a la carpeta privada (gastaldi-private/app), NUNCA a public_html. Se pisa en cada build; config.php y data/ no se tocan.
+if (existsSync(join(dest, "admin/_inc"))) throw new Error("La lógica del panel no puede estar en public_html");
+rmSync(join(priv, "app"), { recursive: true, force: true });
+cpSync(join(ROOT, "panel-app"), join(priv, "app"), { recursive: true });
+cpSync(join(ROOT, "content/data"), join(priv, "app/seed"), { recursive: true });   // valores iniciales del panel (se importan la primera vez)
+writeFileSync(join(priv, ".htaccess"), "Require all denied\n");
 rmSync(join(ROOT, NAME + ".zip"), { force: true });
 // bsdtar (incluido en Windows 10+) escribe rutas con "/" y respeta archivos ocultos; Compress-Archive de PowerShell 5 usa "\\" y rompe la extracción en Linux.
 const tar = process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "zip";   // bsdtar de Windows (no el tar de Git)

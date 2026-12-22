@@ -8,7 +8,10 @@ declare(strict_types=1);
 
 defined('G_PANEL') or exit;
 
-require_once dirname(__DIR__, 2) . '/api/_lib/mailer.php';   // g_config, g_data_dir, g_client_ip, g_send
+defined('G_PRIVATE') or define('G_PRIVATE', dirname(__DIR__));   // carpeta privada = padre de app/
+const P_APP = __DIR__;
+
+require_once G_WEB . '/api/_lib/mailer.php';   // g_config, g_data_dir, g_client_ip, g_send
 
 const P_BASE = '/admin/';
 const P_MIN_PASS = 10;
@@ -100,6 +103,24 @@ function p_migrate(PDO $db): void {
         ip_hash TEXT NOT NULL DEFAULT ''
       );
       CREATE INDEX audit_at ON audit_log(at);
+    ",
+    2 => "
+      CREATE TABLE content (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at INTEGER NOT NULL,
+        updated_by TEXT NOT NULL DEFAULT ''
+      );
+      CREATE TABLE content_versions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        key TEXT NOT NULL,
+        value TEXT NOT NULL,
+        saved_at INTEGER NOT NULL,
+        saved_by TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT ''
+      );
+      CREATE INDEX content_versions_key ON content_versions(key, id);
+      CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
     ",
   ];
   foreach ($steps as $n => $sql) {

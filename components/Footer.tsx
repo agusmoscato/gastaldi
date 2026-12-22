@@ -5,6 +5,7 @@ import { BrandMark } from "./Logo";
 import { media } from "@/content/media";
 import { FacebookIcon, InstagramIcon } from "./Icons";
 import { waLink } from "@/lib/whatsapp";
+import { Horarios } from "./Horarios";
 
 export function Footer() {
   return (
@@ -24,7 +25,7 @@ export function Footer() {
             {s.direccion.calle}<br />{s.direccion.localidad}, {s.direccion.provincia}<br />
             <a className="underline underline-offset-4" href={s.direccion.mapsUrl} target="_blank" rel="noopener noreferrer">Cómo llegar</a>
           </address>
-          <p className="mt-4 text-sm">{s.horarios.confirmados && <>{s.horarios.dias}<br /></>}{s.horarios.tramos.join(" y ")} hs</p>
+          <Horarios className="mt-4 text-sm" />
         </div>
         <div>
           <h2 className="display mb-4 text-xl text-white">WhatsApp</h2>

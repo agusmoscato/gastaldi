@@ -21,7 +21,7 @@ foreach (headers_list() as $line) {
   if (stripos($line, 'Content-Security-Policy:') === 0) { header_remove('Content-Security-Policy'); header(str_replace('; upgrade-insecure-requests', '', $line)); }
 }
 
-if ($isAdmin && (preg_match('~^/admin/_inc(/|$)~', $path) || (preg_match('~\.(php|phtml|phar)$~i', $path) && $path !== '/admin/index.php'))) { http_response_code(403); readfile("$root/404.html"); return true; }   // como el .htaccess del panel
+if ($isAdmin && (preg_match('~\.(php|phtml|phar)$~i', $path) && $path !== '/admin/index.php')) { http_response_code(403); readfile("$root/404.html"); return true; }   // como el .htaccess del panel
 if (preg_match('~(^|/)\.(?!well-known)|^/api/_lib(/|$)|\.(log|md|env|ini|sql|bak)$~i', $path)) { http_response_code(403); readfile("$root/404.html"); return true; }
 
 $file = $root . $path;

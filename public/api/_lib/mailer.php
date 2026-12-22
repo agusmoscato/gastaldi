@@ -194,9 +194,28 @@ function g_mail_html(string $title, array $rows, array $meta): string {
  * @param array $spec campos validados
  * @param callable $subjectFn fn(array $data): string
  */
+/**
+ * Casilla de destino de cada formulario. Se carga desde el panel (base privada, nunca en el JavaScript público);
+ * si no hay una válida, se usa mail_to de config.php. $kind: 'contacto' | 'mayorista'.
+ */
+function g_recipient(string $kind, array $c): string {
+  $default = (string)($c['mail_to'] ?? '');
+  $db = g_data_dir() . '/panel.sqlite';
+  if (!is_file($db) || !in_array('sqlite', PDO::getAvailableDrivers(), true)) return $default;
+  try {
+    $pdo = new PDO('sqlite:' . $db, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $pdo->exec('PRAGMA busy_timeout=2000');
+    $row = $pdo->query("SELECT value FROM content WHERE key='mails'")->fetchColumn();
+    $m = $row ? json_decode((string)$row, true) : null;
+    $mail = is_array($m) ? trim((string)($m[$kind === 'mayorista' ? 'mayoristas' : 'contacto'] ?? '')) : '';
+    return filter_var($mail, FILTER_VALIDATE_EMAIL) && !preg_match('/[\r\n]/', $mail) ? $mail : $default;
+  } catch (Throwable $e) { g_log('no se pudo leer el mail de destino del panel: ' . $e->getMessage()); return $default; }
+}
+
 function g_handle(string $kind, array $spec, callable $subjectFn, string $title): never {
   g_boot();
   $c = g_config();
+  $c['mail_to'] = g_recipient($kind, $c);
   // Build de prueba (marcador staging.flag junto a este archivo): nunca escribe al cliente; usa mail_to_staging o no envía.
   if (is_file(__DIR__ . '/staging.flag')) $c['mail_to'] = (string)($c['mail_to_staging'] ?? '');
   if (empty($c['hmac_secret']) || empty($c['mail_to']) || empty($c['mail_from'])) {

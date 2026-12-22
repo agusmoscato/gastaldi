@@ -7,7 +7,7 @@ export function waMessage({ rubro, producto, mensaje }: WaContext): string {
   if (producto && rubro) return `Hola, quiero consultar por: ${producto} (${rubro}). Cantidad: __ · Entrega en: __`;
   if (producto) return `Hola, quiero consultar por: ${producto}. Cantidad: __ · Entrega en: __`;
   if (rubro) return `Hola, quiero consultar por productos de ${rubro}. Cantidad: __ · Entrega en: __`;
-  return "Hola, quiero hacer una consulta.";
+  return siteConfig.whatsapp.mensaje || "Hola, quiero hacer una consulta.";
 }
 
 export function waLink(ctx: WaContext = {}, numero: string = siteConfig.whatsapp.whatsappPrimary): string {

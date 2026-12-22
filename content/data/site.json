@@ -12,8 +12,7 @@
     "pais": "AR",
     "lat": -34.462251,
     "lng": -59.402012,
-    "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Gastaldi+Campo+y+Construcci%C3%B3n+Ruta+7+km+98+San+Andr%C3%A9s+de+Giles",
-    "mapsEmbed": "https://www.google.com/maps?q=Gastaldi+Campo+y+Construcci%C3%B3n,+Ruta+7+km+98,+San+Andr%C3%A9s+de+Giles,+Buenos+Aires&z=15&output=embed"
+    "mapsUrl": ""
   },
   "searchConsoleVerification": "",
   "googleBusinessUrl": "",
@@ -23,36 +22,38 @@
     "Ruta 7"
   ],
   "horarios": {
-    "confirmados": false,
-    "dias": "Lunes a viernes",
-    "tramos": [
-      "7:30 a 12:00",
-      "13:30 a 18:00"
-    ],
-    "schema": [
+    "dias": [
       {
-        "dias": [
-          "Monday",
-          "Tuesday",
-          "Wednesday",
-          "Thursday",
-          "Friday"
-        ],
-        "abre": "07:30",
-        "cierra": "12:00"
+        "dia": "lunes",
+        "tramos": []
       },
       {
-        "dias": [
-          "Monday",
-          "Tuesday",
-          "Wednesday",
-          "Thursday",
-          "Friday"
-        ],
-        "abre": "13:30",
-        "cierra": "18:00"
+        "dia": "martes",
+        "tramos": []
+      },
+      {
+        "dia": "miercoles",
+        "tramos": []
+      },
+      {
+        "dia": "jueves",
+        "tramos": []
+      },
+      {
+        "dia": "viernes",
+        "tramos": []
+      },
+      {
+        "dia": "sabado",
+        "tramos": []
+      },
+      {
+        "dia": "domingo",
+        "tramos": []
       }
-    ]
+    ],
+    "resumen": [],
+    "schema": []
   },
   "whatsapp": {
     "lineas": [
@@ -69,14 +70,15 @@
         "numero": "5492325689568"
       }
     ],
-    "whatsappPrimary": "5492325688268"
+    "whatsappPrimary": "5492325688268",
+    "mensaje": "Hola, quiero hacer una consulta."
   },
   "redes": {
     "instagram": "https://www.instagram.com/gastaldicampoyconstruccion/",
-    "instagramUser": "gastaldicampoyconstruccion",
     "facebook": "https://www.facebook.com/gastaldi.campoyconstruccion"
   },
   "aviso": {
+    "activo": true,
     "texto": "Cerramos por vacaciones del 1 al 15 de enero. Podés dejarnos tu consulta por WhatsApp.",
     "desde": "2026-12-20",
     "hasta": "2027-01-15"

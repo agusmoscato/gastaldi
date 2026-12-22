@@ -42,11 +42,11 @@ const jsonLd = {
       description: s.descripcion,
       telephone: s.whatsapp.lineas.map((l) => l.visible),
       address: { "@type": "PostalAddress", streetAddress: s.direccion.calle, addressLocality: s.direccion.localidad, addressRegion: s.direccion.provincia, postalCode: s.direccion.cp, addressCountry: s.direccion.pais },
-      geo: { "@type": "GeoCoordinates", latitude: s.direccion.lat, longitude: s.direccion.lng },
+      ...(s.direccion.lat != null && s.direccion.lng != null ? { geo: { "@type": "GeoCoordinates", latitude: s.direccion.lat, longitude: s.direccion.lng } } : {}),
       hasMap: s.direccion.mapsUrl,
       areaServed: s.areaServed.map((name) => ({ "@type": "AdministrativeArea", name })),
-      // Solo se publican los horarios cuando el cliente confirma los días (site.config.ts › horarios.confirmados).
-      ...(s.horarios.confirmados ? { openingHoursSpecification: s.horarios.schema.map((h) => ({ "@type": "OpeningHoursSpecification", dayOfWeek: h.dias, opens: h.abre, closes: h.cierra })) } : {}),
+      // Solo se publican los horarios que el cliente cargó en el panel (sin días cargados no hay datos de horario).
+      ...(s.horarios.schema.length ? { openingHoursSpecification: s.horarios.schema.map((h) => ({ "@type": "OpeningHoursSpecification", dayOfWeek: h.dias, opens: h.abre, closes: h.cierra })) } : {}),
       sameAs: [s.redes.instagram, s.redes.facebook, s.googleBusinessUrl].filter(Boolean),
     },
     { "@type": "WebSite", "@id": `${s.url}/#web`, url: s.url, name: s.nombre, inLanguage: "es-AR", publisher: { "@id": `${s.url}/#negocio` } },

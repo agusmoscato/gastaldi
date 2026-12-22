@@ -122,28 +122,46 @@ Solo puede existir **un** registro SPF por dominio: si ya hay uno, sumar el `inc
 2. `gastaldi-private/config.php`: `'turnstile' => ['enabled' => true, 'secret' => 'LA_SECRET']`.
 3. `.env.local` → `NEXT_PUBLIC_TURNSTILE_SITEKEY=LA_SITE_KEY` y volver a generar (`npm run build:hostinger`). La CSP ya permite `challenges.cloudflare.com`.
 
-## Panel de administración (`/admin/`) — etapa 2: acceso y seguridad
-PHP nativo + SQLite, sin Composer. El sitio público sigue siendo estático; el panel es lo único con lógica de servidor. Código en `public/admin/` (viaja con cada build); **la base, las sesiones y los uploads viven en `gastaldi-private/data/`**, fuera de `public_html`. Los datos del sitio están en `content/data/*.json` (el panel los va a generar y el Action los va a reemplazar antes de `next build`).
+## Panel de administración (`/admin/`)
+PHP nativo + SQLite, sin Composer. El sitio público sigue siendo estático; el panel es lo único con lógica de servidor.
 
-**Estado:** hecho login, sesión, recuperación por mail, cambio de contraseña, usuarios (3 + Moscode), historial y bloqueo por intentos. Las pantallas de contenido, publicación y lista de consulta llegan en las etapas siguientes (el menú las muestra como "Próximamente").
+**Dónde vive cada cosa**
+| Qué | Repo | Servidor |
+|---|---|---|
+| Entrada y estilos (lo único público) | `public/admin/` (`index.php`, `assets/`) | `public_html/admin/` |
+| **Lógica**: sesión, base, pantallas, CLI | `panel-app/` | `gastaldi-private/app/` (**fuera de `public_html`**) |
+| Valores iniciales del panel | `content/data/*.json` | `gastaldi-private/app/seed/` |
+| Base SQLite, sesiones, uploads, logs | — | `gastaldi-private/data/` |
+
+`public/admin/index.php` ubica la carpeta privada (`GASTALDI_PRIVATE` en pruebas → `public_html/api/_lib/private-path.php` → carpeta hermana `gastaldi-private`) y le cede el control. `npm run build:hostinger` / `build:staging` copian `panel-app/` y los seeds a `gastaldi-private[-staging]/app/` (se pisa en cada build; `config.php` y `data/` no se tocan) y **falla si `admin/_inc` aparece en `public_html`**. El `.htaccess` de `/admin/` (solo `index.php` ejecuta) es una segunda barrera, no la única.
+
+**Estado:** hecho login, sesión, recuperación por mail, cambio de contraseña, usuarios (3 + Moscode), historial, bloqueo por intentos, y **Contacto y datos + SEO** (etapa 3). Rubros/productos, Inicio, Nosotros, Mayoristas, publicación y lista de consulta llegan en las etapas siguientes (el menú las muestra como "Próximamente").
+
+### Cómo viaja el contenido
+1. El cliente edita; cada sección se valida en el servidor (largos máximos, formatos) y se guarda en SQLite con sus **últimas 10 versiones** (restaurables desde la misma pantalla).
+2. `php gastaldi-private/app/cli/export-content.php <carpeta>` escribe `site.json`, `faq.json` y `seo.json` (en el repo: `content/data/`). Es lo que va a bajar el GitHub Action en la etapa de publicación; el build lee esos JSON y los textos salen en el HTML estático.
+3. Excepción: **los mails de destino** de los formularios no pasan por el sitio estático (no deben estar en el JavaScript público). `api/_lib/mailer.php › g_recipient()` los lee de la base del panel y, si no hay uno válido, usa `mail_to` de `config.php`. Rigen en el momento, sin publicar.
+4. Horarios: grilla por día con hasta dos tramos. **Por defecto está vacía** (no se asume ningún día). El exportador agrupa días iguales ("Lunes a viernes") y arma los datos estructurados; sin horarios cargados la web invita a consultar por WhatsApp y no publica `openingHoursSpecification`.
 
 ### Instalar en Hostinger
-1. Subir el sitio como siempre (`public_html/` incluye `admin/`) y la carpeta privada **fuera** de `public_html`: `~/domains/egastaldi.com.ar/gastaldi-private/` (con `config.php`).
-2. En `config.php` agregar (opcional, recomendado): `'panel_url' => 'https://egastaldi.com.ar/admin/'` (los links de los mails salen de acá, nunca del encabezado Host). `mail_from` tiene que ser una casilla real del dominio.
-3. La carpeta privada de **staging** (`gastaldi.moscode.com.ar`) es otra, también fuera de lo público. Si no queda como hermana de su `public_html`, crear `public_html/api/_lib/private-path.php` con `<?php return '/home/USUARIO/ruta/a/gastaldi-private-staging';` (esa carpeta está bloqueada por `.htaccess`).
-4. Crear el primer usuario por SSH (hPanel → SSH Access). Imprime una contraseña temporal una sola vez; el usuario debe cambiarla al entrar:
+1. Subir el sitio como siempre y la carpeta privada **fuera** de `public_html`: `~/domains/egastaldi.com.ar/gastaldi-private/` (con `config.php`, `app/` y `.htaccess`).
+2. En `config.php` agregar `'panel_url' => 'https://egastaldi.com.ar/admin/'` (los links de los mails salen de acá, nunca del encabezado Host). `mail_from` tiene que ser una casilla real del dominio.
+3. Staging (`gastaldi.moscode.com.ar`): su propia carpeta privada, también fuera de lo público. Si no queda como hermana de su `public_html`, crear `public_html/api/_lib/private-path.php` con `<?php return '/home/USUARIO/ruta/a/gastaldi-private-staging';`.
+4. Crear el primer usuario por SSH (hPanel → SSH Access). Imprime una contraseña temporal una sola vez; hay que cambiarla al entrar:
 ```bash
-php ~/domains/egastaldi.com.ar/public_html/admin/_inc/cli/create-user.php dueno@mail.com "Nombre" owner
-php ~/domains/egastaldi.com.ar/public_html/admin/_inc/cli/create-user.php soporte@moscode.com.ar "Moscode" moscode
-php ~/domains/egastaldi.com.ar/public_html/admin/_inc/cli/create-user.php dueno@mail.com --reset    # olvidó todo y no tiene mail: nueva contraseña temporal
+P=~/domains/egastaldi.com.ar/gastaldi-private/app/cli
+php $P/create-user.php dueno@mail.com "Nombre" owner
+php $P/create-user.php soporte@moscode.com.ar "Moscode" moscode
+php $P/create-user.php dueno@mail.com --reset      # nueva contraseña temporal
 ```
-5. Entrar a `https://egastaldi.com.ar/admin/`. Si aparece "Falta la configuración", el panel no encuentra `gastaldi-private/config.php`.
+(El CLI asume `public_html` hermana de la carpeta privada; si no, `GASTALDI_WEB=/ruta/a/public_html`.)
+5. Entrar a `https://egastaldi.com.ar/admin/`. "El panel no está instalado" = falta `gastaldi-private/app`; "Falta la configuración" = falta `config.php`.
 
 ### Seguridad implementada
 Contraseñas Argon2id (bcrypt si el PHP no lo tiene), mínimo 10 caracteres · cookie `HttpOnly`, `Secure` (en HTTPS), `SameSite=Strict`, ID regenerado al entrar, vence a las 8 h o a los 60 min sin uso · cambiar la contraseña cierra las otras sesiones · CSRF en todo POST (token + Origin) · 5 intentos fallidos cada 15 min por IP y por usuario (con aviso de cuánto falta) · recuperación con link de un solo uso de 30 min, sin revelar si el email existe · CSP sin `unsafe-inline`, `noindex`, `no-store`, `frame-ancestors 'none'`, bloqueado en `robots.txt` · `_inc/` denegada por `.htaccess` y solo `index.php` se ejecuta · todo queda en el historial (nunca contraseñas ni tokens). Nota: el bloqueo por usuario permite que alguien tire 5 intentos a propósito para frenar un ingreso 15 min; es el costo de proteger contra fuerza bruta.
 
 ### Probar el panel
-`npm run test:e2e` incluye la fase "panel" (19 pruebas: acceso sin sesión, login, CSRF, bloqueo, sesión, contraseñas, recuperación, usuarios, XSS). Los tests no corren las reglas del `.htaccess`: verificar en el hosting real que `/admin/_inc/core.php` y `/admin/assets/cualquier.php` dan 403.
+`npm run test:e2e` incluye la fase "panel" (29 pruebas): acceso sin sesión, login, CSRF, bloqueo, sesión, contraseñas, recuperación, usuarios, XSS, que la lógica no esté en la web, export idéntico al seed, validación y guardado de cada sección de Contacto/SEO, versiones y restauración. Los tests no corren las reglas del `.htaccess`: en el hosting real verificar que `/admin/assets/cualquier.php`, `/admin/_inc/`, `/gastaldi-private/` y la carpeta de uploads den 403 o no existan.
 
 ## Seguridad (`public/.htaccess`)
 HTTPS forzado y **una sola versión: sin www** (`https://egastaldi.com.ar`), con 301. Para preferir `www`, invertir la regla 1 del `.htaccess` y `url` en `site.config.ts`. Headers: HSTS (1 año), `nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy` restrictiva, COOP y **Content-Security-Policy** ajustada a lo que usa el sitio (propio + Google Analytics/Tag Manager + embed de Google Maps + Turnstile). Nota: `script-src` lleva `'unsafe-inline'` porque la exportación estática de Next.js inyecta scripts de hidratación en línea; no hay forma de ponerles nonce sin servidor. Además: `Options -Indexes`, `ServerSignature Off`, bloqueo de `_lib/`, archivos ocultos, `*.log`, `*.md`, `*.env`.

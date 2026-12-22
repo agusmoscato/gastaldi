@@ -15,12 +15,15 @@ export function pageMeta({ title, description, path }: { title: string; descript
   };
 }
 
+import seo from "@/content/data/seo.json";
+
+/** Título y descripción de cada página: se editan desde el panel (content/data/seo.json). */
 export const PAGES = {
-  inicio: { path: "/", title: "Corralón en San Andrés de Giles | Gastaldi Campo y Construcción", description: "Corralón en San Andrés de Giles, Ruta 7 km 98: hierros, chapas, construcción en seco, maderas, pisos, sanitarios y aberturas. Consultá por WhatsApp." },
-  nosotros: { path: "/nosotros/", title: "Nosotros: corralón familiar en Giles | Gastaldi Campo", description: "Empresa familiar de San Andrés de Giles, sobre la Ruta 7 km 98. Materiales de construcción y para el campo, con depósito propio y atención personalizada." },
-  productos: { path: "/productos/", title: "Materiales de construcción en San Andrés de Giles | Gastaldi", description: "Molduras, construcción en seco, hierros, chapas, pisos, sanitarios, aberturas y más en Giles. Corte láser. Consultá precio y disponibilidad por WhatsApp." },
-  mayoristas: { path: "/mayoristas/", title: "Venta mayorista de materiales en Giles | Gastaldi Campo", description: "Venta mayorista para constructoras, arquitectos y corralones de San Andrés de Giles y la zona. Precio por volumen, logística y asesoramiento. Pedí cotización." },
-  contacto: { path: "/contacto/", title: "Contacto y cómo llegar: Ruta 7 km 98, Giles | Gastaldi", description: "Gastaldi Campo y Construcción: Ruta 7 km 98, San Andrés de Giles. Horarios, mapa, dos líneas de WhatsApp y formulario de consulta. Respondemos a la brevedad." },
+  inicio: { path: "/", ...seo.inicio },
+  nosotros: { path: "/nosotros/", ...seo.nosotros },
+  productos: { path: "/productos/", ...seo.productos },
+  mayoristas: { path: "/mayoristas/", ...seo.mayoristas },
+  contacto: { path: "/contacto/", ...seo.contacto },
 } as const;
 
 export const abs = (path: string) => `${s.url}${path}`;

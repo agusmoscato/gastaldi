@@ -6,7 +6,7 @@ import { readFileSync, readdirSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
 const BASE = process.env.BASE, DATA = process.env.PANEL_DATA, ROOT = process.env.ROOT;
-const CLI = join(ROOT, "public/admin/_inc/cli/create-user.php");
+const CLI = join(process.env.GASTALDI_PRIVATE, "app/cli/create-user.php");
 const env = { ...process.env, GASTALDI_CONFIG: join(ROOT, "tests/config.panel.php") };
 const php = (...args) => execFileSync("php", args, { env, encoding: "utf8" });
 let ipN = 10;
@@ -73,9 +73,12 @@ test("el panel no se indexa y lleva CSP estricta", async () => {
   assert.doesNotMatch(readFileSync(join(ROOT, "out/sitemap.xml"), "utf8"), /admin/);
 });
 
-test("carpetas internas y archivos .php sueltos del panel no se sirven", async () => {
+test("la lógica del panel no está en la web: solo entrada y assets", async () => {
   const c = new C();
-  for (const p of ["/admin/_inc/core.php", "/admin/_inc/cli/create-user.php", "/admin/_inc/", "/admin/assets/x.php"]) assert.equal((await c.req(p)).status, 403, p);
+  for (const p of ["/admin/_inc/core.php", "/admin/core.php", "/admin/cli/create-user.php", "/admin/_inc/", "/admin/assets/x.php", "/admin/seed/site.json"]) assert.ok([403, 404].includes((await c.req(p)).status), p);
+  const files = readdirSync(join(ROOT, "out/admin")).sort();
+  assert.deepEqual(files, [".htaccess", "assets", "index.php"], "en public_html/admin solo van la entrada y los assets");
+  assert.ok(!existsSync(join(ROOT, "out/admin/_inc")));
 });
 
 test("login: error genérico (no revela si el email existe) y cookie segura", async () => {
@@ -255,4 +258,156 @@ test("el HTML no se rompe con datos hostiles (XSS en nombre/email)", async () =>
   await o.post("usuarios", { action: "create", email: "x@x.test", name: '<img src=x onerror=alert(1)>"', role: "staff" });
   const html = (await o.req("/admin/?p=usuarios")).text_;
   assert.doesNotMatch(html, /<img src=x/); assert.match(html, /&lt;img src=x/);
+});
+
+/* ===================== Etapa 3: contenido general y Contacto ===================== */
+const EXPORT = join(DATA, "export");
+const doExport = () => { php(join(process.env.GASTALDI_PRIVATE, "app/cli/export-content.php"), EXPORT); return (f) => JSON.parse(readFileSync(join(EXPORT, f), "utf8")); };
+const seed = (f) => JSON.parse(readFileSync(join(ROOT, "content/data", f), "utf8"));
+const dbq = (q) => php("-r", `$d=new PDO('sqlite:${join(DATA, "panel.sqlite").replace(/\\/g, "/")}');echo $d->query(${JSON.stringify(q)})->fetchColumn();`);
+const sched = (over = {}) => { const f = {}; for (const d of ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"]) for (const k of ["a1", "c1", "a2", "c2"]) f[`dias[${d}][${k}]`] = ""; return { ...f, ...over }; };
+const section = async (c, sec, fields, page = "contacto") => {
+  const r = await c.post(page, { section: sec, ...fields }, { from: page });
+  if (r.status === 200) r.errs = [...r.text_.matchAll(/class="err"[^>]*>([^<]*)</g)].map((m) => m[1]);   // errores de campo, para diagnosticar sin volcar el HTML
+  return r;
+};
+const flashOf = async (c, page = "contacto") => { const t = (await c.req(`/admin/?p=${page}`)).text_; return [...t.matchAll(/class="alert alert-(?:ok|err)"[^>]*>([^<]*)</g)].map((m) => m[1]).join(" | "); };
+async function ownerClient() { const c = new C(); const r = await c.login(OWNER.email, OWNER.pw); assert.equal(r.status, 303); return c; }
+
+test("etapa 3 · sin ediciones, el export es idéntico a content/data (migración sin pérdidas)", () => {
+  const ex = doExport();
+  for (const f of ["site.json", "faq.json", "seo.json"]) assert.deepEqual(ex(f), seed(f), f);
+});
+
+test("etapa 3 · Contacto y SEO exigen sesión y los días de atención vienen vacíos", async () => {
+  assert.match(loc(await new C().req("/admin/?p=contacto")), /p=login/); assert.match(loc(await new C().req("/admin/?p=seo")), /p=login/);
+  const c = await ownerClient(); const html = (await c.req("/admin/?p=contacto")).text_;
+  for (const id of ["local", "horarios", "whatsapp", "mails", "redes", "aviso", "faq"]) assert.match(html, new RegExp(`id="${id}"`), id);
+  const grid = html.slice(html.indexOf('data-schedule'), html.indexOf('id="whatsapp"'));
+  assert.equal([...grid.matchAll(/type="time"[^>]*value="([^"]*)"/g)].filter((m) => m[1] !== "").length, 0, "ningún horario precargado");
+  assert.match(grid, /Lunes/); assert.match(grid, /Domingo/);
+  assert.match((await c.req("/admin/")).text_, /No hay cambios pendientes/);
+});
+
+test("etapa 3 · horarios: valida los tramos y deriva «Lunes a viernes»", async () => {
+  const c = await ownerClient();
+  const err = async (over, re) => { const r = await section(c, "horarios", sched(over)); assert.equal(r.status, 200, "con errores no redirige"); assert.match(r.text_, re); };
+  await err({ "dias[lunes][a1]": "07:30" }, /completá «desde» y «hasta»/);
+  await err({ "dias[lunes][a1]": "12:00", "dias[lunes][c1]": "07:30" }, /«hasta» tiene que ser después/);
+  await err({ "dias[lunes][a1]": "07:30", "dias[lunes][c1]": "13:00", "dias[lunes][a2]": "12:00", "dias[lunes][c2]": "18:00" }, /segundo tramo tiene que empezar después/);
+  await err({ "dias[lunes][a1]": "7:3x", "dias[lunes][c1]": "13:00" }, /hora inválida/);
+  const ok = {}; for (const d of ["lunes", "martes", "miercoles", "jueves", "viernes"]) Object.assign(ok, { [`dias[${d}][a1]`]: "07:30", [`dias[${d}][c1]`]: "12:00", [`dias[${d}][a2]`]: "13:30", [`dias[${d}][c2]`]: "18:00" });
+  Object.assign(ok, { "dias[sabado][a1]": "08:00", "dias[sabado][c1]": "12:30" });
+  assert.equal((await section(c, "horarios", sched(ok))).status, 303);
+  const s = doExport()("site.json");
+  assert.deepEqual(s.horarios.resumen, [{ dias: "Lunes a viernes", horas: "7:30 a 12:00 y 13:30 a 18:00 hs" }, { dias: "Sábado", horas: "8:00 a 12:30 hs" }]);
+  assert.equal(s.horarios.schema.length, 3); assert.deepEqual(s.horarios.schema[0], { dias: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], abre: "07:30", cierra: "12:00" });
+  assert.equal(s.horarios.dias.length, 7);
+  assert.match((await c.req("/admin/")).text_, /1 sección editada sin publicar/);
+  assert.match((await c.req("/admin/?p=contacto")).text_, /Lunes a viernes:<\/strong> 7:30 a 12:00 y 13:30 a 18:00 hs/);
+});
+
+test("etapa 3 · WhatsApp: normaliza el número, una sola principal, sin repetidos", async () => {
+  const c = await ownerClient();
+  const body = (lines, principal = "0", mensaje = "Hola, quiero hacer una consulta.") => { const f = { principal, mensaje }; lines.forEach((l, i) => { f[`lineas[${i}][etiqueta]`] = l[0]; f[`lineas[${i}][visible]`] = l[1]; f[`lineas[${i}][id]`] = l[2] ?? ""; }); return f; };
+  let r = await section(c, "whatsapp", body([["Ventas", "123"]])); assert.equal(r.status, 200); assert.match(r.text_, /no parece válido/);
+  r = await section(c, "whatsapp", body([["A", "+54 9 2325 68-8268"], ["B", "2325688268"]])); assert.match(r.text_, /mismo número/);
+  r = await section(c, "whatsapp", body([], "0")); assert.match(r.text_, /al menos 1/);
+  r = await section(c, "whatsapp", body([["Línea 1", "+54 9 2325 68-8268", "linea1"], ["Línea 2", "02325 15 689568".replace(" 15", ""), "linea2"], ["Mostrador", "+54 9 11 5555-0000"]], "1"));
+  assert.equal(r.status, 303);
+  const w = doExport()("site.json").whatsapp;
+  assert.equal(w.lineas.length, 3); assert.equal(w.lineas[1].numero, "5492325689568"); assert.equal(w.lineas[1].visible, "+54 9 2325 68-9568"); assert.equal(w.lineas[2].id, "linea3");
+  assert.equal(w.whatsappPrimary, "5492325689568"); assert.equal(w.mensaje, "Hola, quiero hacer una consulta.");
+  // volver al original para no ensuciar el resto
+  await section(c, "whatsapp", body([["Línea 1", "+54 9 2325 68-8268", "linea1"], ["Línea 2", "+54 9 2325 68-9568", "linea2"]], "0"));
+  assert.deepEqual(doExport()("site.json").whatsapp, seed("site.json").whatsapp);
+});
+
+test("etapa 3 · dirección: valida, y al cambiarla se quitan las coordenadas viejas", async () => {
+  const c = await ownerClient(); const f = { calle: "Ruta 7 km 98", localidad: "San Andrés de Giles", provincia: "Buenos Aires", cp: "6720", mapsUrl: "", lat: "-34.462251", lng: "-59.402012" };
+  let r = await section(c, "local", { ...f, cp: "!!" }); assert.match(r.text_, /código postal tiene entre 3 y 10/);
+  r = await section(c, "local", { ...f, mapsUrl: "http://inseguro.test" }); assert.match(r.text_, /empiece con https/);
+  r = await section(c, "local", { ...f, calle: "x".repeat(70) }); assert.match(r.text_, /demasiado largo \(máximo 60/);
+  r = await section(c, "local", { ...f, lat: "abc" }); assert.match(r.text_, /tiene que ser un número/);
+  r = await section(c, "local", { ...f, calle: "Av. Mitre 123" }); assert.equal(r.status, 303);
+  assert.match(await flashOf(c), /quitamos las coordenadas/);
+  const d = doExport()("site.json").direccion; assert.equal(d.calle, "Av. Mitre 123"); assert.equal(d.lat, null); assert.equal(d.lng, null); assert.equal(d.pais, "AR");
+  await section(c, "local", f);   // vuelve al original
+});
+
+test("etapa 3 · mails de destino: validados, con efecto inmediato y sin pasar por el sitio estático", async () => {
+  const c = await ownerClient(); const f = (a, b) => ({ contacto: a, mayoristas: b });
+  assert.match((await section(c, "mails", f("no-es-mail", ""))).text_, /no es un email válido/);
+  assert.equal((await section(c, "mails", f("consultas@gastaldi.test", "mayoristas@gastaldi.test"))).status, 303);
+  const rec = (kind) => php("-r", `define('G_WEB',${JSON.stringify(join(ROOT, "out").replace(/\\/g, "/"))}); require G_WEB.'/api/_lib/mailer.php'; echo g_recipient('${kind}', g_config());`);
+  assert.equal(rec("contacto"), "consultas@gastaldi.test"); assert.equal(rec("mayorista"), "mayoristas@gastaldi.test");
+  assert.match((await c.req("/admin/")).text_, /No hay cambios pendientes|sin publicar/);   // no cuenta como pendiente de publicar
+  assert.doesNotMatch(JSON.stringify(doExport()("site.json")), /gastaldi\.test/, "los mails no se exportan al sitio");
+  await section(c, "mails", f("", ""));
+  assert.equal(rec("contacto"), "ventas@egastaldi.com.ar", "vacío = vuelve a mail_to de config.php");
+});
+
+test("etapa 3 · redes, aviso y FAQ", async () => {
+  const c = await ownerClient();
+  const redes = { instagram: "https://www.instagram.com/gastaldicampoyconstruccion/", facebook: "https://www.facebook.com/gastaldi.campoyconstruccion", googleBusinessUrl: "" };
+  assert.match((await section(c, "redes", { ...redes, instagram: "https://otra-red.com/x" })).text_, /link de instagram\.com/);
+  { const r = await section(c, "redes", { ...redes, instagram: "" }); assert.equal(r.status, 200, "status " + r.status); assert.ok(r.errs.some((e) => /Completá «Instagram»/.test(e)), JSON.stringify(r.errs)); }
+  { const r = await section(c, "redes", { ...redes, googleBusinessUrl: "https://g.page/gastaldi" }); assert.equal(r.status, 303, JSON.stringify(r.errs)); }
+  const s = doExport()("site.json"); assert.equal(s.googleBusinessUrl, "https://g.page/gastaldi"); assert.equal(s.redes.googleBusinessUrl, undefined);
+  await section(c, "redes", redes);
+  // aviso
+  const av = { activo: "1", texto: "Cerrado por feriado", desde: "2027-02-10", hasta: "2027-02-01" };
+  assert.match((await section(c, "aviso", av)).text_, /tiene que ser el mismo día o después/);
+  assert.match((await section(c, "aviso", { ...av, hasta: "", desde: "" })).text_, /Elegí las dos fechas/);
+  assert.match((await section(c, "aviso", { ...av, desde: "2027-02-31", hasta: "2027-03-01" })).text_, /fecha válida/);
+  assert.equal((await section(c, "aviso", { ...av, hasta: "2027-02-12" })).status, 303);
+  assert.deepEqual(doExport()("site.json").aviso, { activo: true, texto: "Cerrado por feriado", desde: "2027-02-10", hasta: "2027-02-12" });
+  await section(c, "aviso", { activo: "1", ...{ texto: seed("site.json").aviso.texto, desde: seed("site.json").aviso.desde, hasta: seed("site.json").aviso.hasta } });
+  // FAQ: alta, orden y baja
+  const q = (items) => { const f = {}; items.forEach((it, i) => { f[`items[${i}][q]`] = it[0]; f[`items[${i}][a]`] = it[1]; }); return f; };
+  assert.match((await section(c, "faq", q([["¿Hay estacionamiento?", ""]]))).text_, /Completá «Respuesta»/);
+  assert.equal((await section(c, "faq", q([["Segunda", "dos"], ["Primera", "uno"], ["", ""]]))).status, 303);
+  assert.deepEqual(doExport()("faq.json"), [{ q: "Segunda", a: "dos" }, { q: "Primera", a: "uno" }], "respeta el orden y descarta filas vacías");
+  assert.equal((await section(c, "faq", q([]))).status, 303); assert.deepEqual(doExport()("faq.json"), []);
+  await section(c, "faq", q(seed("faq.json").map((x) => [x.q, x.a])));
+  assert.deepEqual(doExport()("faq.json"), seed("faq.json"));
+});
+
+test("etapa 3 · SEO: largos máximos y contadores", async () => {
+  const c = await ownerClient(); const base = {}; const s = seed("seo.json");
+  for (const [k, v] of Object.entries(s)) { base[`${k}[title]`] = v.title; base[`${k}[description]`] = v.description; }
+  let r = await section(c, "seo", { ...base, "inicio[title]": "t".repeat(71) }, "seo"); assert.match(r.text_, /demasiado largo \(máximo 70/);
+  r = await section(c, "seo", { ...base, "contacto[description]": "corta" }, "seo"); assert.match(r.text_, /muy corto/);
+  r = await section(c, "seo", { ...base, "nosotros[title]": "Nosotros: corralón familiar en Giles | Gastaldi" }, "seo"); assert.equal(r.status, 303);
+  assert.equal(doExport()("seo.json").nosotros.title, "Nosotros: corralón familiar en Giles | Gastaldi");
+  const html = (await c.req("/admin/?p=seo")).text_; assert.match(html, /data-counter-for/); assert.match(html, /data-seo/);
+  await section(c, "seo", base, "seo");
+});
+
+test("etapa 3 · versiones: guarda las últimas 10 y permite restaurar", async () => {
+  const c = await ownerClient();
+  for (let i = 1; i <= 12; i++) await section(c, "aviso", { activo: "1", texto: `Aviso número ${i}`, desde: "2027-03-01", hasta: "2027-03-02" });
+  assert.equal(dbq("SELECT COUNT(*) FROM content_versions WHERE key='site.aviso'"), "10");
+  const html = (await c.req("/admin/?p=contacto")).text_; assert.match(html, /Versiones anteriores \(10\)/);
+  const vid = dbq("SELECT id FROM content_versions WHERE key='site.aviso' ORDER BY id DESC LIMIT 1 OFFSET 3");   // «Aviso número 9»
+  assert.equal((await c.post("contacto", { section: "aviso", action: "restore", version: vid }, { from: "contacto" })).status, 303);
+  assert.equal(doExport()("site.json").aviso.texto, "Aviso número 9");
+  assert.equal((await c.post("contacto", { section: "aviso", action: "restore", version: "99999" }, { from: "contacto" })).status, 303);
+  assert.match(await flashOf(c), /No encontramos esa versión/);
+  assert.equal((await c.post("contacto", { section: "mails", action: "restore", version: vid }, { from: "contacto" })).status, 303, "no se restaura una versión de otra sección");
+  assert.notEqual(JSON.parse(dbq("SELECT value FROM content WHERE key='mails'") || "{}").texto, "Aviso número 9");
+});
+
+test("etapa 3 · el empleado también edita contenido; CSRF y datos hostiles", async () => {
+  const o = await ownerClient();
+  sql("DELETE FROM users WHERE role='staff'");   // hace lugar (máximo 3 usuarios)
+  await o.post("usuarios", { action: "create", email: "emp3@gastaldi.test", name: "Emp", role: "staff" }, { from: "usuarios" });
+  const inv = lastResetLink("emp3@gastaldi.test"); const s = new C(); const pg = await s.req(inv);
+  await s.req("/admin/?p=reset", { method: "POST", form: { _csrf: s.csrf(pg.text_), token: inv.match(/token=([a-f0-9]+)/)[1], password: "clave-del-empleado-3", password2: "clave-del-empleado-3" } });
+  await s.login("emp3@gastaldi.test", "clave-del-empleado-3");
+  assert.equal((await s.req("/admin/?p=contacto")).status, 200);
+  assert.equal((await section(s, "aviso", { activo: "1", texto: "<script>alert(1)</script>", desde: "2027-03-01", hasta: "2027-03-02" })).status, 303);
+  const html = (await s.req("/admin/?p=contacto")).text_; assert.doesNotMatch(html, /<script>alert/); assert.match(html, /&lt;script&gt;alert/);
+  assert.equal((await s.req("/admin/?p=contacto", { method: "POST", form: { section: "aviso", texto: "x" } })).status, 403, "sin token CSRF");
+  assert.match(await s.req("/admin/?p=historial").then((r) => r.text_), /Guardó cambios en/);
 });

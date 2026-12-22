@@ -7,7 +7,7 @@
  * Opciones: E2E_BROWSERS=chromium,firefox,webkit (por defecto solo chromium)   E2E_MEDIA=0 para saltear la fase media.
  */
 import { spawn, execSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, readdirSync, writeFileSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync, readdirSync, writeFileSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
@@ -40,7 +40,8 @@ srv.kill();
 // ---- Fase panel (/admin): servidor propio, carpeta privada vacía y config de prueba aparte
 {
   const PPORT = 3291, PDATA = join(DATA, "panel"); mkdirSync(PDATA, { recursive: true });
-  const penv = { ...process.env, GASTALDI_CONFIG: join(T, "config.panel.php"), PANEL_DATA: PDATA, PANEL_PORT: String(PPORT) };
+  const PRIV = join(DATA, "priv"); rmSync(PRIV, { recursive: true, force: true }); cpSync(join(ROOT, "panel-app"), join(PRIV, "app"), { recursive: true }); cpSync(join(ROOT, "content/data"), join(PRIV, "app/seed"), { recursive: true });   // como en el servidor: código fuera de la web
+  const penv = { ...process.env, GASTALDI_CONFIG: join(T, "config.panel.php"), PANEL_DATA: PDATA, PANEL_PORT: String(PPORT), GASTALDI_PRIVATE: PRIV, GASTALDI_WEB: join(ROOT, "out") };
   const psrv = spawn("php", ["-S", `127.0.0.1:${PPORT}`, "-t", join(ROOT, "out"), join(T, "router.php")], { env: penv, stdio: "ignore" });
   await new Promise((r) => setTimeout(r, 1200));
   console.log("\n=== FASE panel ===");

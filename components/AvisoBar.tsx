@@ -7,15 +7,15 @@ const KEY = "aviso-cerrado";
 
 /** Barra fina de aviso (ej. vacaciones). Solo visible entre `desde` y `hasta` de site.config.ts. Cerrable. */
 export function AvisoBar() {
-  const { texto, desde, hasta } = siteConfig.aviso;
+  const { texto, desde, hasta, activo } = siteConfig.aviso;
   const [show, setShow] = useState(false);
   useEffect(() => {
-    if (!texto || !desde || !hasta) return;
+    if (!activo || !texto || !desde || !hasta) return;
     const d = hoy();
     if (d < desde || d > hasta) return;
     if (sessionStorage.getItem(KEY) === texto) return;
     setShow(true);
-  }, [texto, desde, hasta]);
+  }, [texto, desde, hasta, activo]);
   if (!show) return null;
   return (
     <div role="region" aria-label="Aviso" className="on-dark relative bg-brand-ink text-white">
