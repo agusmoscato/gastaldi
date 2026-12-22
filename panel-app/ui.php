@@ -29,7 +29,7 @@ function p_sections(): array {
   return [
     ['inicio',    'Inicio',               'home',     true,  false],
     ['home',      'Página de inicio',     'building', false, false],
-    ['productos', 'Rubros y productos',   'box',      false, false],
+    ['productos', 'Rubros y productos',   'box',      true,  false],
     ['nosotros',  'Nosotros',             'users',    false, false],
     ['mayoristas','Mayoristas',           'truck',    false, false],
     ['contacto',  'Contacto y datos',     'phone',    true,  false],
@@ -44,6 +44,13 @@ function p_flash_html(): string {
   $o = '';
   foreach (p_flashes() as [$t, $m]) $o .= '<div class="alert alert-' . ($t === 'ok' ? 'ok' : 'err') . '" role="' . ($t === 'ok' ? 'status' : 'alert') . '">' . h($m) . '</div>';
   return $o;
+}
+
+/** Scripts extra que pide la página (se agregan al final, después de admin.js). */
+function p_need_script(?string $name = null): array {
+  static $s = [];
+  if ($name !== null) $s[$name] = true;
+  return array_keys($s);
 }
 
 function p_head(string $title): void {
@@ -96,7 +103,9 @@ function p_app_page(string $title, string $active, callable $body, ?string $lead
   echo '<li><a href="' . p_url('cuenta') . '">' . p_icon('user') . '<span>Mi cuenta</span></a></li></ul>'
      . '<form method="post" action="' . p_url('logout') . '">' . p_csrf_field() . '<button class="btn btn-ghost block" type="submit">Salir</button></form>'
      . '<button type="button" class="btn btn-ghost block sheet-close">Cerrar</button></div></div>';
-  echo '<script src="' . P_BASE . 'assets/admin.js?v=' . @filemtime(G_WEB . '/admin/assets/admin.js') . '" defer></script></body></html>';
+  echo '<script src="' . P_BASE . 'assets/admin.js?v=' . @filemtime(G_WEB . '/admin/assets/admin.js') . '" defer></script>';
+  foreach (p_need_script() as $js) echo '<script src="' . P_BASE . 'assets/' . $js . '.js?v=' . @filemtime(G_WEB . '/admin/assets/' . $js . '.js') . '" defer></script>';
+  echo '</body></html>';
 }
 
 function p_fmt_date(int $ts): string {

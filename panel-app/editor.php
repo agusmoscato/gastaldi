@@ -129,7 +129,8 @@ function ed_render_field(array $f, mixed $val, array $errors, string $prefix): v
     }
     if (in_array($type, ['text', 'textarea', 'url'], true) && $max <= 400 && empty($f['no_counter'])) echo '<span class="counter" data-counter-for="' . $id . '" aria-live="off"></span>';
   }
-  if ($help) echo '<small class="hint" id="' . $hid . '">' . h($help) . '</small>'; else echo '<span id="' . $hid . '" hidden></span>';
+  if ($type === 'list') {}   // la lista ya dibuja su propia ayuda
+  elseif ($help) echo '<small class="hint" id="' . $hid . '">' . h($help) . '</small>'; else echo '<span id="' . $hid . '" hidden></span>';
   if ($err) echo '<small class="err" id="' . $id . '-e" role="alert">' . h($err) . '</small>';
   echo '</div>';
 }

@@ -10,6 +10,10 @@ import { Gallery } from "./Gallery";
 import { LASER_MSG } from "@/lib/whatsapp";
 import { WhatsAppButton } from "./WhatsAppButton";
 import { Reveal } from "./Reveal";
+
+/** "Dieciséis rubros…": el número sale de la cantidad real de rubros activos (los edita el panel). */
+const LETRAS = ["Cero", "Un", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "Siete", "Ocho", "Nueve", "Diez", "Once", "Doce", "Trece", "Catorce", "Quince", "Dieciséis", "Diecisiete", "Dieciocho", "Diecinueve", "Veinte", "Veintiún", "Veintidós", "Veintitrés", "Veinticuatro", "Veinticinco", "Veintiséis", "Veintisiete", "Veintiocho", "Veintinueve", "Treinta"];
+const enLetras = (n: number) => LETRAS[n] ?? String(n);
 import { Media } from "./Placeholder";
 import { AdviceIcon, ArrowIcon, BoxIcon, CalendarIcon, ChatIcon, GridIcon, PinIcon, TruckIcon, VolumeIcon, WarehouseIcon } from "./Icons";
 import { HeroWatch } from "./HeroWatch";
@@ -83,7 +87,7 @@ export function RubroGrid() {
   return (
     <section className="bg-hueso py-20 md:py-28">
       <div className={wrap}>
-        <SectionTitle sub="Dieciséis rubros en un solo corralón. Tocá uno para ver los productos.">Todo lo que necesitás para tu obra</SectionTitle>
+        <SectionTitle sub={`${enLetras(rubros.length)} rubros en un solo corralón. Tocá uno para ver los productos.`}>Todo lo que necesitás para tu obra</SectionTitle>
         <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5 lg:grid-cols-4">
           {rubros.map((r, i) => (
             <li key={r.id}>

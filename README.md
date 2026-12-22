@@ -16,13 +16,13 @@ Todo el contenido vive en `/content`:
 |---|---|
 | **Números de WhatsApp**, dirección, horarios, redes, email de formularios, Search Console, Google Business Profile, `horarios.confirmados` | `content/data/site.json` (`site.config.ts` solo lo lee) |
 | Número que usan los botones "Consultar" | `whatsapp.whatsappPrimary` (por defecto Línea 1) |
-| Rubros (nombre, descripción, orden, activo) | `content/data/rubros.json` (la foto sale de `npm run media`) |
-| Productos (`rubroId`, nombre, descripción, `variantes`, `destacado`, `activo`) | `content/data/productos.json` |
+| Rubros (nombre, descripción, orden, activo, foto) | **Panel → Rubros y productos** → exporta `content/data/rubros.json` (sin foto propia se usa la de `npm run media`) |
+| Productos (`rubroId`, nombre, descripción, `variantes`, `destacado`, `activo`, foto) | **Panel → Rubros y productos** → exporta `content/data/productos.json` |
 | Marcas / opiniones / galería | `marcas.ts`, `testimonios.ts`, `galeria.ts` (vacías = la sección se oculta) |
 | Verde de marca | Sale solo del logo (ver *Logo y verde de marca*). Sin logo: `--color-brand` en `app/globals.css` |
 | **Aviso de vacaciones** (texto + fechas) | `aviso` en `content/site.config.ts` |
 
-**Agregar un rubro** (ej. "Campo"): sumar un objeto en `content/data/rubros.json` y sus productos con ese `rubroId`. Aparece solo en Inicio, Productos y el formulario.
+**Agregar un rubro** (ej. "Campo"): desde el panel (*Rubros y productos → Rubros → + Agregar rubro*). Aparece solo en Inicio, Productos, el buscador, el pie y el formulario de Contacto. A mano también funciona: un objeto en `content/data/rubros.json` y sus productos con ese `rubroId` (pero el panel, una vez instalado, pisa esos archivos al publicar).
 Páginas por rubro (`/productos/[rubro]`) o un CMS headless: los componentes reciben datos por props, solo hay que cambiar la fuente en `content/`.
 
 ## Aviso de cierre (vacaciones)
@@ -135,13 +135,39 @@ PHP nativo + SQLite, sin Composer. El sitio público sigue siendo estático; el 
 
 `public/admin/index.php` ubica la carpeta privada (`GASTALDI_PRIVATE` en pruebas → `public_html/api/_lib/private-path.php` → carpeta hermana `gastaldi-private`) y le cede el control. `npm run build:hostinger` / `build:staging` copian `panel-app/` y los seeds a `gastaldi-private[-staging]/app/` (se pisa en cada build; `config.php` y `data/` no se tocan) y **falla si `admin/_inc` aparece en `public_html`**. El `.htaccess` de `/admin/` (solo `index.php` ejecuta) es una segunda barrera, no la única.
 
-**Estado:** hecho login, sesión, recuperación por mail, cambio de contraseña, usuarios (3 + Moscode), historial, bloqueo por intentos, y **Contacto y datos + SEO** (etapa 3). Rubros/productos, Inicio, Nosotros, Mayoristas, publicación y lista de consulta llegan en las etapas siguientes (el menú las muestra como "Próximamente").
+**Estado:** hecho login, sesión, recuperación por mail, cambio de contraseña, usuarios (3 + Moscode), historial, bloqueo por intentos, **Contacto y datos + SEO** (etapa 3) y **Rubros y productos con subida de fotos** (etapa 4). Inicio, Nosotros, Mayoristas, publicación y lista de consulta llegan en las etapas siguientes (el menú las muestra como "Próximamente").
 
 ### Cómo viaja el contenido
 1. El cliente edita; cada sección se valida en el servidor (largos máximos, formatos) y se guarda en SQLite con sus **últimas 10 versiones** (restaurables desde la misma pantalla).
-2. `php gastaldi-private/app/cli/export-content.php <carpeta>` escribe `site.json`, `faq.json` y `seo.json` (en el repo: `content/data/`). Es lo que va a bajar el GitHub Action en la etapa de publicación; el build lee esos JSON y los textos salen en el HTML estático.
+2. `php gastaldi-private/app/cli/export-content.php <carpeta>` escribe `site.json`, `faq.json`, `seo.json`, `rubros.json`, `productos.json` y `panel-media.json` (en el repo: `content/data/`). Es lo que va a bajar el GitHub Action en la etapa de publicación; el build lee esos JSON y los textos salen en el HTML estático.
 3. Excepción: **los mails de destino** de los formularios no pasan por el sitio estático (no deben estar en el JavaScript público). `api/_lib/mailer.php › g_recipient()` los lee de la base del panel y, si no hay uno válido, usa `mail_to` de `config.php`. Rigen en el momento, sin publicar.
 4. Horarios: grilla por día con hasta dos tramos. **Por defecto está vacía** (no se asume ningún día). El exportador agrupa días iguales ("Lunes a viernes") y arma los datos estructurados; sin horarios cargados la web invita a consultar por WhatsApp y no publica `openingHoursSpecification`.
+
+### Rubros, productos y fotos (etapa 4)
+- **Rubros:** alta, nombre (≤60), descripción (≤140), foto con punto de foco, pausar/activar, orden (arrastrar o flechas) y papelera. La dirección `/productos#slug` se fija al crearlo y no cambia al renombrar. Un rubro con productos no va a la papelera. Pausar un rubro oculta también sus productos.
+- **Productos:** nombre (≤80), rubro, descripción (≤160), medidas/variantes (hasta 20, ≤60 c/u), foto, destacado, pausar/activar, orden dentro del rubro (reusa sus lugares: el resto no se mueve), papelera. Sin precios. Lista con buscador (sin tildes ni mayúsculas, busca también en medidas y rubro), filtros por rubro y estado y páginas de 20. El id (`rubroId-nombre`) se fija al crearlo.
+- Cada guardado deja versión (las últimas 10, restaurables) y entrada en el historial. Borrar definitivo desde la papelera: solo el dueño.
+- Al publicar, el export escribe `rubros.json`/`productos.json` (idénticos a los actuales si nadie tocó nada) y el sitio actualiza solo Inicio, Productos, el buscador, los accesos por rubro, el pie y la lista de rubros del formulario. `destacado` se guarda y exporta, pero **hoy ninguna parte del sitio lo usa** (la grilla de Inicio muestra rubros).
+
+**Fotos (subida desde el celular o la compu)**
+1. En el navegador: se abre la foto (con la orientación aplicada), se achica a 3000 px como máximo y se vuelve a guardar como JPEG (PNG sigue PNG). Lo que viaja ya no tiene EXIF ni GPS.
+2. Se sube en partes de 2 MB (`?p=upload&a=init|chunk|status|finish|cancel`, CSRF por encabezado), con barra de progreso. Cada parte se reintenta sola 3 veces; si la conexión sigue cortada aparece «Reintentar» y se sigue desde la última parte que llegó (también después de recargar: la subida se reconoce por una huella del archivo). Al volver la señal (`online`) sigue sola.
+3. En el servidor se valida por el **contenido** (firma del archivo), nunca por la extensión: JPG, PNG, WebP, AVIF; HEIC/HEIF; MP4 y MOV. Todo lo demás (PHP, SVG, GIF, HTML) se rechaza. Las fotos se re-codifican con GD: orientación EXIF aplicada, máx. 3000 px, **sin ningún metadato** + miniatura de 480 px. Se renombran con un id aleatorio. Topes: 40 MB por foto, `upload_max_video_mb` (600 por defecto) por video.
+4. **iPhone / HEIC:** el botón «Elegir foto» no declara HEIC, así que Safari en iPhone entrega la foto ya convertida a JPEG; «Sacar foto» también entrega JPEG. Si igual llega un HEIC que el navegador no pudo abrir (p. ej. Chrome en Windows), se guarda tal cual con estado *por convertir* y se convierte a JPG al publicar (`scripts/panel-media.mjs` con sharp o `heif-convert`; la Action instala `libheif-examples`). **No pude probar la decodificación de un HEIC real** (no hay muestra ni decodificador acá): está probado el camino de respaldo con un archivo con firma HEIC.
+5. Los archivos quedan en `gastaldi-private/data/uploads/` (fuera de la web, con `.htaccess` «Require all denied» y PHP apagado) y el panel los muestra solo con sesión (`?p=media`, con `Content-Security-Policy: sandbox`, `nosniff` y soporte de `Range` para videos).
+6. **Punto de foco:** tocando la foto se elige qué parte no se puede cortar; se ve cómo queda en recorte cuadrado y apaisado. Se exporta como `imagen.foco` y la web lo usa como `object-position`.
+7. Publicación: `npm run panel-media -- --src <carpeta con los originales>` genera AVIF/WebP 640/1280/1920 en `public/media/p/` y `content/media.panel.generated.json` (ambos ignorados por git). **Caché por sha256:** una foto ya procesada no se vuelve a procesar, así que un cambio de texto no toca ninguna foto. Si falta el original, el sitio usa la foto anterior del rubro/producto. En la etapa 6 la Action baja los originales que lista `panel-media.json`.
+
+**Importar las fotos que ya tiene la web** (una sola vez, por SSH, después del backup):
+```bash
+# 1. Backup de lo publicado hoy (sitio + carpeta privada)
+mkdir -p ~/backups && tar czf ~/backups/antes-de-importar-$(date +%F-%H%M).tgz -C ~/domains/egastaldi.com.ar public_html gastaldi-private
+# 2. Subir media-raw/fotos/rubros (y productos, si hay) a una carpeta temporal y simular
+php ~/domains/egastaldi.com.ar/gastaldi-private/app/cli/import-media.php ~/import-fotos --dry-run
+# 3. Importar (no pisa fotos ya cargadas en el panel salvo --force; no importa dos veces la misma foto)
+php ~/domains/egastaldi.com.ar/gastaldi-private/app/cli/import-media.php ~/import-fotos
+```
+Lee `rubros/<slug>.jpg` y `productos/<id>.jpg`, con su `.alt.txt` si existe. Los 12 GB de originales no se suben: solo las fotos elegidas.
 
 ### Instalar en Hostinger
 1. Subir el sitio como siempre y la carpeta privada **fuera** de `public_html`: `~/domains/egastaldi.com.ar/gastaldi-private/` (con `config.php`, `app/` y `.htaccess`).
@@ -161,7 +187,7 @@ php $P/create-user.php dueno@mail.com --reset      # nueva contraseña temporal
 Contraseñas Argon2id (bcrypt si el PHP no lo tiene), mínimo 10 caracteres · cookie `HttpOnly`, `Secure` (en HTTPS), `SameSite=Strict`, ID regenerado al entrar, vence a las 8 h o a los 60 min sin uso · cambiar la contraseña cierra las otras sesiones · CSRF en todo POST (token + Origin) · 5 intentos fallidos cada 15 min por IP y por usuario (con aviso de cuánto falta) · recuperación con link de un solo uso de 30 min, sin revelar si el email existe · CSP sin `unsafe-inline`, `noindex`, `no-store`, `frame-ancestors 'none'`, bloqueado en `robots.txt` · `_inc/` denegada por `.htaccess` y solo `index.php` se ejecuta · todo queda en el historial (nunca contraseñas ni tokens). Nota: el bloqueo por usuario permite que alguien tire 5 intentos a propósito para frenar un ingreso 15 min; es el costo de proteger contra fuerza bruta.
 
 ### Probar el panel
-`npm run test:e2e` incluye la fase "panel" (29 pruebas): acceso sin sesión, login, CSRF, bloqueo, sesión, contraseñas, recuperación, usuarios, XSS, que la lógica no esté en la web, export idéntico al seed, validación y guardado de cada sección de Contacto/SEO, versiones y restauración. Los tests no corren las reglas del `.htaccess`: en el hosting real verificar que `/admin/assets/cualquier.php`, `/admin/_inc/`, `/gastaldi-private/` y la carpeta de uploads den 403 o no existan.
+`npm run test:e2e` incluye la fase "panel" (50 pruebas): acceso sin sesión, login, CSRF, bloqueo, sesión, contraseñas, recuperación, usuarios, XSS, que la lógica no esté en la web, export idéntico al seed, validación y guardado de cada sección de Contacto/SEO, versiones y restauración; y de la etapa 4: subida en partes con corte y reanudación, EXIF enderezado y GPS borrado, rechazo de PHP/SVG/GIF/HTML disfrazados, HEIC por convertir, MOV con `Range`, topes, CSRF y origen, alta/edición/orden/papelera/versiones de rubros y productos, buscador y filtros, export idéntico al seed, una subida real desde Chromium en modo celular (foto de 4000 px achicada en el navegador, sin EXIF, con corte de conexión y «Reintentar») y un build real con la foto del panel y su punto de foco en el HTML. Los tests no corren las reglas del `.htaccess`: en el hosting real verificar que `/admin/assets/cualquier.php`, `/admin/_inc/`, `/gastaldi-private/` y la carpeta de uploads den 403 o no existan.
 
 ## Seguridad (`public/.htaccess`)
 HTTPS forzado y **una sola versión: sin www** (`https://egastaldi.com.ar`), con 301. Para preferir `www`, invertir la regla 1 del `.htaccess` y `url` en `site.config.ts`. Headers: HSTS (1 año), `nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy` restrictiva, COOP y **Content-Security-Policy** ajustada a lo que usa el sitio (propio + Google Analytics/Tag Manager + embed de Google Maps + Turnstile). Nota: `script-src` lleva `'unsafe-inline'` porque la exportación estática de Next.js inyecta scripts de hidratación en línea; no hay forma de ponerles nonce sin servidor. Además: `Options -Indexes`, `ServerSignature Off`, bloqueo de `_lib/`, archivos ocultos, `*.log`, `*.md`, `*.env`.

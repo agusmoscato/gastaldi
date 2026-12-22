@@ -67,7 +67,9 @@ function p_content_version(string $key, int $id): mixed {
 function p_content_pending(): array {
   $pub = (int)(p_db()->query("SELECT v FROM meta WHERE k='published_at'")->fetchColumn() ?: 0);
   $st = p_db()->prepare('SELECT key FROM content WHERE updated_at > ? ORDER BY updated_at DESC'); $st->execute([$pub]);
-  return array_values(array_diff($st->fetchAll(PDO::FETCH_COLUMN), P_NO_PUBLISH));
+  $keys = array_values(array_diff($st->fetchAll(PDO::FETCH_COLUMN), P_NO_PUBLISH));
+  if (function_exists('cat_pending') && cat_pending()) $keys[] = 'catalogo';
+  return $keys;
 }
 
 /* ---------- Horarios: de la grilla por día al texto y a los datos estructurados ---------- */
@@ -111,7 +113,7 @@ function p_export(): array {
   $site['googleBusinessUrl'] = (string)($redes['googleBusinessUrl'] ?? ''); unset($redes['googleBusinessUrl']);
   $site['redes'] = $redes;
   $site['aviso'] = p_content_get('site.aviso');
-  return ['site.json' => $site, 'faq.json' => p_content_get('faq'), 'seo.json' => p_content_get('seo')];
+  return ['site.json' => $site, 'faq.json' => p_content_get('faq'), 'seo.json' => p_content_get('seo')] + (function_exists('cat_export') ? cat_export() : []);
 }
 function p_export_to(string $dir): array {
   if (!is_dir($dir) && !@mkdir($dir, 0750, true)) throw new RuntimeException("No se pudo crear $dir");

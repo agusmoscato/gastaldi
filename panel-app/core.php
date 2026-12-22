@@ -122,6 +122,65 @@ function p_migrate(PDO $db): void {
       CREATE INDEX content_versions_key ON content_versions(key, id);
       CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
     ",
+    3 => "
+      CREATE TABLE media (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL CHECK (kind IN ('image','video')),
+        orig_name TEXT NOT NULL DEFAULT '',
+        ext TEXT NOT NULL,
+        mime TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        w INTEGER NOT NULL DEFAULT 0,
+        h INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'ready',      -- ready | needs_convert (HEIC que el navegador no pudo convertir)
+        processed INTEGER NOT NULL DEFAULT 0,      -- 1 = ya optimizado (no se recodifica al publicar)
+        alt TEXT NOT NULL DEFAULT '',
+        sha256 TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL,
+        created_by TEXT NOT NULL DEFAULT ''
+      );
+      CREATE TABLE rubros (
+        id TEXT PRIMARY KEY,
+        slug TEXT NOT NULL UNIQUE,
+        nombre TEXT NOT NULL,
+        descripcion TEXT NOT NULL DEFAULT '',
+        media_id TEXT REFERENCES media(id) ON DELETE SET NULL,
+        alt TEXT NOT NULL DEFAULT '',
+        foco_x REAL, foco_y REAL,
+        orden INTEGER NOT NULL DEFAULT 0,
+        activo INTEGER NOT NULL DEFAULT 1,
+        deleted_at INTEGER,
+        updated_at INTEGER NOT NULL,
+        updated_by TEXT NOT NULL DEFAULT ''
+      );
+      CREATE TABLE productos (
+        id TEXT PRIMARY KEY,
+        rubro_id TEXT NOT NULL REFERENCES rubros(id),
+        nombre TEXT NOT NULL,
+        descripcion TEXT NOT NULL DEFAULT '',
+        variantes TEXT NOT NULL DEFAULT '[]',
+        media_id TEXT REFERENCES media(id) ON DELETE SET NULL,
+        alt TEXT NOT NULL DEFAULT '',
+        foco_x REAL, foco_y REAL,
+        orden INTEGER NOT NULL DEFAULT 0,
+        activo INTEGER NOT NULL DEFAULT 1,
+        destacado INTEGER NOT NULL DEFAULT 0,
+        deleted_at INTEGER,
+        updated_at INTEGER NOT NULL,
+        updated_by TEXT NOT NULL DEFAULT ''
+      );
+      CREATE INDEX productos_rubro ON productos(rubro_id, orden);
+      CREATE TABLE item_versions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        value TEXT NOT NULL,
+        saved_at INTEGER NOT NULL,
+        saved_by TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT ''
+      );
+      CREATE INDEX item_versions_k ON item_versions(kind, item_id, id);
+    ",
   ];
   foreach ($steps as $n => $sql) {
     if ($n <= $v) continue;

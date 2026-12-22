@@ -510,3 +510,330 @@ test("staging: con staging.flag los formularios van SIEMPRE a mail_to_staging, a
     try { const before = count(); r = await send("contacto"); assert.notEqual(r.status, 200); assert.equal(count(), before, "no se envió nada"); } finally { writeFileSync(cfg, orig); }
   } finally { rmSync(flag, { force: true }); await section(o, "mails", { contacto: "", mayoristas: "" }); }
 });
+
+/* ===================== Etapa 4: subidas, rubros y productos ===================== */
+import sharp from "sharp";
+const UP = join(DATA, "uploads");
+const ORIGIN = new URL(BASE).origin;
+/** Token CSRF de la sesión (sale de cualquier pantalla con formulario). */
+const csrfOf = async (c) => c.csrf((await c.req("/admin/?p=productos")).text_);
+const api = async (c, a, { id, i, body, json, tok, origin = ORIGIN } = {}) => {
+  const qs = `&a=${a}` + (id ? `&id=${id}` : "") + (i !== undefined ? `&i=${i}` : "");
+  const headers = { ...(tok !== null && a !== "status" ? { "X-CSRF-Token": tok ?? (await csrfOf(c)) } : {}), ...(origin ? { Origin: origin } : {}), ...(json ? { "content-type": "application/json" } : {}) };
+  const r = await fetch(`${BASE}/admin/?p=upload${qs}`, { method: a === "status" ? "GET" : "POST", redirect: "manual", body: json ? JSON.stringify(json) : body, headers: { cookie: c.cookies(), "x-forwarded-for": c.ip, ...headers } });
+  return { status: r.status, json: await r.json().catch(() => ({})) };
+};
+/** Sube un archivo completo en partes de 2 MB. Devuelve la respuesta de finish. */
+async function uploadBuf(c, buf, name, kind = "image") {
+  const tok = await csrfOf(c);
+  const init = await api(c, "init", { tok, json: { name, size: buf.length, kind } });
+  if (!init.json.ok) return init;
+  for (let i = 0; i < init.json.total; i++) { const r = await api(c, "chunk", { tok, id: init.json.id, i, body: buf.subarray(i * init.json.chunk, (i + 1) * init.json.chunk) }); assert.equal(r.status, 200, JSON.stringify(r.json)); }
+  return api(c, "finish", { tok, id: init.json.id });
+}
+const mediaFile = (m, ext) => join(UP, "media", `${m.id}.${ext}`);
+const pad = (head, n = 4096) => Buffer.concat([Buffer.from(head, "binary"), Buffer.alloc(n, 0x41)]);
+async function exifJpeg() {   // 400x200: izquierda roja, derecha azul · Orientation 6 (girar 90°) · con GPS
+  const left = await sharp({ create: { width: 200, height: 200, channels: 3, background: "#ff0000" } }).png().toBuffer();
+  return sharp({ create: { width: 400, height: 200, channels: 3, background: "#0000ff" } }).composite([{ input: left, left: 0, top: 0 }])
+    .jpeg().withMetadata({ orientation: 6 }).withExifMerge({ IFD3: { GPSLatitudeRef: "S", GPSLatitude: "34/1 27/1 44/1" }, IFD0: { Make: "iPhone de prueba" } }).toBuffer();
+}
+const noiseJpeg = (w, h, q = 95) => sharp({ create: { width: w, height: h, channels: 3, noise: { type: "gaussian", mean: 128, sigma: 70 } } }).jpeg({ quality: q }).toBuffer();
+const exifOf = (file) => JSON.parse(php("-r", "echo json_encode(@exif_read_data($argv[1]) ?: []);", file) || "{}");
+
+test("etapa 4 · foto con EXIF: se endereza, se achica y se le borran TODOS los metadatos (GPS incluido)", async () => {
+  const o = await ownerClient(); const src = await exifJpeg();
+  const ex = exifOf(writeTmp("src-o6.jpg", src)); assert.equal(ex.Orientation, 6); assert.equal(ex.GPSLatitudeRef, "S", "la foto de prueba sí trae GPS");
+  const r = await uploadBuf(o, src, "IMG_0001.JPG");
+  assert.equal(r.status, 200, JSON.stringify(r.json)); const m = r.json.media;
+  assert.equal(m.kind, "image"); assert.equal(m.status, "ready"); assert.equal(m.w, 200); assert.equal(m.h, 400, "quedó vertical (orientación aplicada)");
+  const f = mediaFile(m, "jpg"); const meta = await sharp(f).metadata();
+  assert.equal(meta.exif, undefined, "sin bloque EXIF"); assert.equal(meta.orientation, undefined);
+  assert.deepEqual(exifOf(f).GPSLatitude, undefined); assert.doesNotMatch(readFileSync(f).toString("latin1"), /iPhone de prueba|GPS/);
+  const px = async (y) => [...(await sharp(f).extract({ left: 100, top: y, width: 1, height: 1 }).raw().toBuffer())];
+  const [top, bottom] = [await px(20), await px(380)];
+  assert.ok(top[0] > 200 && top[2] < 60, "arriba quedó el rojo: " + top); assert.ok(bottom[2] > 200 && bottom[0] < 60, "abajo el azul: " + bottom);
+  assert.ok(existsSync(join(UP, "media", `${m.id}-t.jpg`)), "miniatura");
+  // se ve solo con sesión, con cabeceras seguras
+  assert.equal((await new C().req(`/admin/?p=media&id=${m.id}`)).status, 401);
+  const g = await o.req(`/admin/?p=media&id=${m.id}`); assert.equal(g.status, 200); assert.equal(g.headers.get("content-type"), "image/jpeg");
+  assert.equal(g.headers.get("x-content-type-options"), "nosniff"); assert.match(g.headers.get("content-security-policy"), /sandbox/);
+  assert.match(readFileSync(join(UP, ".htaccess"), "utf8"), /Require all denied/);
+  assert.match(dbq(`SELECT action||' '||detail FROM audit_log WHERE action='media.upload' ORDER BY id DESC LIMIT 1`), /IMG_0001\.JPG/);
+});
+function writeTmp(name, buf) { const p = join(DATA, name); writeFileSync(p, buf); return p; }
+
+test("etapa 4 · fotos de más de 3000 px se achican en el servidor aunque el navegador no lo haya hecho", async () => {
+  const o = await ownerClient(); const big = await noiseJpeg(3600, 2400, 80);
+  assert.ok(big.length > 2 * 1024 * 1024, "ocupa varias partes"); const r = await uploadBuf(o, big, "grande.jpg");
+  assert.equal(r.status, 200, JSON.stringify(r.json)); assert.equal(r.json.media.w, 3000); assert.equal(r.json.media.h, 2000);
+});
+
+test("etapa 4 · subida cortada: «status» dice qué llegó y se retoma sin empezar de cero", async () => {
+  const o = await ownerClient(); const tok = await csrfOf(o); const buf = await noiseJpeg(2400, 1800, 92);
+  const init = await api(o, "init", { tok, json: { name: "corte.jpg", size: buf.length, kind: "image" } });
+  assert.equal(init.status, 200); const { id, total, chunk } = init.json; assert.ok(total >= 2, "al menos 2 partes");
+  assert.equal((await api(o, "chunk", { tok, id, i: 0, body: buf.subarray(0, chunk) })).status, 200);
+  const cut = await api(o, "chunk", { tok, id, i: 1, body: buf.subarray(chunk, chunk + 1000) });   // se corta a mitad de la parte
+  assert.equal(cut.status, 400); assert.match(cut.json.error, /incompleta/);
+  assert.deepEqual((await api(o, "status", { id })).json.received, [0], "la parte cortada no cuenta");
+  assert.equal((await api(o, "finish", { tok, id })).status, 409, "no termina con partes faltantes");
+  for (let i = 1; i < total; i++) assert.equal((await api(o, "chunk", { tok, id, i, body: buf.subarray(i * chunk, (i + 1) * chunk) })).status, 200);
+  const fin = await api(o, "finish", { tok, id }); assert.equal(fin.status, 200, JSON.stringify(fin.json)); assert.equal(fin.json.media.w, 2400);
+  assert.ok(!existsSync(join(UP, "tmp", id)), "se limpian las partes");
+  // otro usuario no ve ni toca subidas ajenas
+  const tok2 = await csrfOf(o); const i2 = await api(o, "init", { tok: tok2, json: { name: "x.jpg", size: 5000, kind: "image" } });
+  const m = await staffClient();
+  assert.equal((await api(m, "status", { id: i2.json.id })).status, 404);
+  await api(o, "cancel", { tok: tok2, id: i2.json.id }); assert.ok(!existsSync(join(UP, "tmp", i2.json.id)));
+});
+
+test("etapa 4 · se valida por el contenido real: PHP disfrazado, GIF, SVG y HTML se rechazan", async () => {
+  const o = await ownerClient(); const before = readdirSync(join(UP, "media")).length;
+  for (const [name, buf] of [
+    ["foto.jpg", pad("<?php echo 'hola'; ?>")], ["foto.php", pad("<?php system($_GET['c']); ?>")], ["foto.gif", pad("GIF89a")],
+    ["dibujo.svg", pad('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')], ["pagina.jpg", pad("<!doctype html><script>alert(1)</script>")],
+    ["roto.jpg", pad("\xFF\xD8\xFF\xE0<?php echo 1; ?>")],   // firma JPEG pero no es una foto: no se puede decodificar
+  ]) { const r = await uploadBuf(o, buf, name); assert.equal(r.status, 422, name + " " + JSON.stringify(r.json)); assert.equal(r.json.ok, false); }
+  assert.equal(readdirSync(join(UP, "media")).length, before, "no quedó nada guardado");
+  // una foto válida con código PHP escondido al final: se re-codifica y el código desaparece
+  const sneaky = Buffer.concat([await noiseJpeg(300, 200), Buffer.from("<?php system('id'); ?>")]);
+  const r = await uploadBuf(o, sneaky, "camuflada.php.jpg"); assert.equal(r.status, 200);
+  assert.doesNotMatch(readFileSync(mediaFile(r.json.media, "jpg")).toString("latin1"), /<\?php/);
+  assert.match(r.json.media.id, /^[a-f0-9]{24}$/, "se renombra: el nombre original no se usa en disco");
+  assert.ok(readdirSync(join(UP, "media")).every((f) => /^[a-f0-9]{24}(-t)?\.(jpg|png|heic|mov|mp4)$/.test(f)), "nombres seguros");
+});
+
+test("etapa 4 · HEIC que el navegador no pudo convertir queda guardado para convertir al publicar · MOV se acepta como video", async () => {
+  const o = await ownerClient();
+  const heic = await uploadBuf(o, pad("\0\0\0\x18ftypheic\0\0\0\0mif1heic", 20000), "IMG_1234.HEIC");
+  assert.equal(heic.status, 200, JSON.stringify(heic.json)); assert.equal(heic.json.media.status, "needs_convert");
+  assert.ok(existsSync(mediaFile(heic.json.media, "heic")));
+  const ph = await o.req(`/admin/?p=media&id=${heic.json.media.id}&v=thumb`); assert.equal(ph.headers.get("content-type"), "image/svg+xml"); assert.match(ph.text_, /Se convierte a JPG/);
+  const mov = await uploadBuf(o, pad("\0\0\0\x14ftypqt  \0\0\0\0qt  ", 50000), "IMG_5678.MOV", "video");
+  assert.equal(mov.status, 200, JSON.stringify(mov.json)); assert.equal(mov.json.media.kind, "video");
+  const part = await o.req(`/admin/?p=media&id=${mov.json.media.id}`, { headers: { Range: "bytes=0-9" } });
+  assert.equal(part.status, 206); assert.equal(part.headers.get("content-range"), `bytes 0-9/${50000 + 20}`); assert.equal(part.headers.get("content-type"), "video/quicktime");
+  const mp4 = await uploadBuf(o, pad("\0\0\0\x18ftypmp42\0\0\0\0isommp42", 30000), "video.mp4", "video"); assert.equal(mp4.json.media.kind, "video");
+});
+
+test("etapa 4 · topes de tamaño, CSRF, sesión y origen en la API de subida", async () => {
+  const o = await ownerClient();
+  let r = await api(o, "init", { json: { name: "x.jpg", size: 41 * 1024 * 1024, kind: "image" } }); assert.equal(r.status, 400); assert.match(r.json.error, /40 MB/);
+  r = await api(o, "init", { json: { name: "x.mov", size: 601 * 1024 * 1024, kind: "video" } }); assert.equal(r.status, 400); assert.match(r.json.error, /600 MB/);
+  r = await api(o, "init", { json: { name: "x.jpg", size: 1000, kind: "image" }, tok: null }); assert.equal(r.status, 403, "sin token");
+  r = await api(o, "init", { json: { name: "x.jpg", size: 1000, kind: "image" }, tok: "a".repeat(64) }); assert.equal(r.status, 403, "token equivocado");
+  r = await api(o, "init", { json: { name: "x.jpg", size: 1000, kind: "image" }, origin: "https://evil.test" }); assert.equal(r.status, 403, "otro origen");
+  r = await api(new C(), "init", { json: { name: "x.jpg", size: 1000, kind: "image" }, tok: "x" }); assert.equal(r.status, 401, "sin sesión");
+  assert.equal((await o.req("/admin/?p=upload&a=init")).status, 405, "GET no sube");
+  r = await api(o, "chunk", { id: "../../etc", i: 0, body: "x" }); assert.equal(r.status, 400);
+});
+
+/* ---------- Catálogo ---------- */
+const prodForm = (over = {}) => ({ action: "save", nombre: "Chapa trapezoidal", rubro_id: "chapas", descripcion: "Para techos de galpones.", activo: "1", media_id: "", alt: "", foco_x: "", foco_y: "", ...over });
+const flashAt = async (c, path) => { const t = (await c.req(path)).text_; return [...t.matchAll(/class="alert alert-(?:ok|err)"[^>]*>([^<]*)</g)].map((m) => m[1]).join(" | "); };
+const errsOf = (r) => [...r.text_.matchAll(/class="err"[^>]*>([^<]*)</g)].map((m) => m[1]);
+
+test("etapa 4 · sin ediciones, rubros.json y productos.json exportados son idénticos a content/data", () => {
+  const ex = doExport();
+  for (const f of ["rubros.json", "productos.json", "panel-media.json"]) assert.deepEqual(ex(f), seed(f), f);
+  for (const f of ["site.json", "faq.json", "seo.json"]) assert.ok(existsSync(join(EXPORT, f)));
+});
+
+test("etapa 4 · lista de productos: sesión, paginado de a 20, buscador sin tildes y filtros", async () => {
+  assert.match(loc(await new C().req("/admin/?p=productos")), /p=login/); assert.match(loc(await new C().req("/admin/?p=producto&nuevo=1")), /p=login/);
+  const o = await ownerClient(); const total = seed("productos.json").length;
+  const page = async (qs) => (await o.req(`/admin/?p=productos${qs}`)).text_;
+  const rows = (html) => [...html.matchAll(/class="row-title" href="[^"]*p=producto&(?:amp;)?id=([^"&]+)"/g)].map((m) => decodeURIComponent(m[1]));
+  let h = await page(""); assert.match(h, new RegExp(`${total} productos`)); assert.equal(rows(h).length, Math.min(20, total));
+  if (total > 20) { assert.match(h, /class="pager"/); assert.equal(rows(await page("&pag=2")).length, Math.min(20, total - 20)); }
+  assert.ok(rows(await page("&q=malla")).includes("hierros-malla-electrosoldada"));
+  assert.ok(rows(await page("&q=ELECTROSOLDADA")).includes("hierros-malla-electrosoldada"), "sin distinguir mayúsculas");
+  const seco = seed("productos.json").filter((p) => p.rubroId === "seco").map((p) => p.id);
+  assert.deepEqual(rows(await page("&rubro=seco")).sort(), seco.slice(0, 20).sort());
+  if (seco.length) assert.ok(rows(await page("&q=construccion")).some((id) => seco.includes(id)), "«construccion» encuentra el rubro «Construcción en seco»");
+  assert.match(await page("&estado=pausados"), /No encontramos productos/);
+  assert.match(await page("&q=zzzznada"), /No encontramos productos/);
+  const x = await page('&q=<script>alert(1)</script>'); assert.doesNotMatch(x, /<script>alert/); assert.match(x, /&lt;script&gt;/);
+});
+
+let FOTO;   // una foto subida, para usar en el catálogo
+test("etapa 4 · alta de producto: valida, genera un id estable, guarda la foto con su punto de foco y se exporta", async () => {
+  const o = await ownerClient();
+  FOTO = (await uploadBuf(o, await noiseJpeg(1200, 800), "chapa.jpg")).json.media;
+  const bad = async (over, re) => { const r = await o.post("producto&nuevo=1", prodForm(over), { from: "producto&nuevo=1" }); assert.equal(r.status, 200, "con errores no redirige"); assert.match(errsOf(r).join(" | "), re); };
+  await bad({ nombre: "" }, /Completá «Nombre del producto»/);
+  await bad({ descripcion: "x".repeat(161) }, /demasiado largo \(máximo 160/);
+  await bad({ rubro_id: "no-existe" }, /Elegí una opción|Elegí un rubro/);
+  await bad({ nombre: "Chapa acanalada" }, /Ya hay un producto con ese nombre/);
+  await bad({ media_id: "f".repeat(24) }, /ya no está disponible/);
+  const many = {}; for (let i = 0; i < 21; i++) many[`variantes[${i}][v]`] = `Medida ${i}`; await bad(many, /Como máximo 20/);
+  await bad({ "variantes[0][v]": "x".repeat(61) }, /máximo 60/);
+  const r = await o.post("producto&nuevo=1", prodForm({ "variantes[0][v]": "0,50 mm", "variantes[1][v]": "Galvanizada", "variantes[2][v]": "", "variantes[3][v]": "galvanizada", destacado: "1", media_id: FOTO.id, alt: "Chapas trapezoidales apiladas", foco_x: "30", foco_y: "70.55" }), { from: "producto&nuevo=1" });
+  assert.equal(r.status, 303, errsOf(r).join(" | ")); assert.match(loc(r), /p=producto&id=chapas-chapa-trapezoidal/);
+  const p = doExport()("productos.json").at(-1);
+  assert.deepEqual(p, { id: "chapas-chapa-trapezoidal", rubroId: "chapas", nombre: "Chapa trapezoidal", descripcion: "Para techos de galpones.", destacado: true, activo: true, variantes: ["0,50 mm", "Galvanizada"], imagen: { media: FOTO.id, alt: "Chapas trapezoidales apiladas", foco: { x: 30, y: 70.6 } } });
+  const pm = doExport()("panel-media.json"); assert.equal(pm.length, 1); assert.equal(pm[0].id, FOTO.id); assert.match(pm[0].sha256, /^[a-f0-9]{64}$/);
+  // renombrar no cambia el id (los links no se rompen); un segundo producto con nombre parecido en otro rubro sí se puede
+  assert.equal((await o.post("producto&id=chapas-chapa-trapezoidal", prodForm({ nombre: "Chapa trapezoidal T101", media_id: FOTO.id }), { from: "producto&id=chapas-chapa-trapezoidal" })).status, 303);
+  assert.ok(doExport()("productos.json").some((x) => x.id === "chapas-chapa-trapezoidal" && x.nombre === "Chapa trapezoidal T101"));
+  const ed = (await o.req("/admin/?p=producto&id=chapas-chapa-trapezoidal")).text_;
+  assert.match(ed, /data-imgfield/); assert.match(ed, /assets\/upload\.js/); assert.match(ed, /accept="image\/jpeg,image\/png,image\/webp,image\/avif"/); assert.match(ed, /capture="environment"/);
+  assert.doesNotMatch(ed, /\sstyle="/i); assert.doesNotMatch(ed, /<script(?![^>]*\bsrc=)/i);
+  assert.match((await o.req("/admin/")).text_, /Rubros y productos/, "Inicio avisa que hay cambios sin publicar");
+});
+
+test("etapa 4 · versiones de un producto: se guardan las últimas 10 y se puede volver atrás", async () => {
+  const o = await ownerClient(); const id = "chapas-chapa-trapezoidal";
+  for (let i = 1; i <= 11; i++) await o.post(`producto&id=${id}`, prodForm({ nombre: `Chapa trapezoidal v${i}` }), { from: `producto&id=${id}` });
+  assert.equal(+dbq(`SELECT COUNT(*) FROM item_versions WHERE kind='producto' AND item_id='${id}'`), 10);
+  const vid = dbq(`SELECT id FROM item_versions WHERE kind='producto' AND item_id='${id}' ORDER BY id DESC LIMIT 1 OFFSET 1`);
+  assert.equal((await o.post(`producto&id=${id}`, { action: "restore", version: vid }, { from: `producto&id=${id}` })).status, 303);
+  assert.equal(doExport()("productos.json").find((x) => x.id === id).nombre, "Chapa trapezoidal v10");
+  assert.equal((await o.post(`producto&id=${id}`, prodForm({ nombre: "Chapa trapezoidal T101", media_id: FOTO.id, alt: "Chapas trapezoidales apiladas", foco_x: "30", foco_y: "70.6" }), { from: `producto&id=${id}` })).status, 303);
+});
+
+test("etapa 4 · pausar/activar desde la lista, papelera y recuperar", async () => {
+  const o = await ownerClient(); const id = "chapas-chapa-trapezoidal";
+  assert.equal((await o.post("productos", { toggle: id })).status, 303);
+  assert.equal(doExport()("productos.json").find((x) => x.id === id).activo, false);
+  assert.match(await flashAt(o, "/admin/?p=productos&estado=pausados"), /Pausamos el producto/);
+  assert.match((await o.req("/admin/?p=productos&estado=pausados")).text_, /Chapa trapezoidal T101/);
+  await o.post("productos", { toggle: id });
+  assert.equal((await o.post(`producto&id=${id}`, { action: "trash" }, { from: `producto&id=${id}` })).status, 303);
+  assert.ok(!doExport()("productos.json").some((x) => x.id === id), "en la papelera no se publica");
+  assert.match((await o.req("/admin/?p=productos&v=papelera")).text_, /Chapa trapezoidal T101/);
+  assert.equal((await o.post("productos&v=papelera", { action: "restore", kind: "producto", id }, { from: "productos&v=papelera" })).status, 303);
+  assert.equal(doExport()("productos.json").at(-1).id, id, "vuelve al final");
+});
+
+test("etapa 4 · rubros: alta con dirección fija, no se borra con productos, orden por arrastre y papelera", async () => {
+  const o = await ownerClient();
+  let r = await o.post("rubro&nuevo=1", { action: "save", nombre: "Herramientas eléctricas", descripcion: "Amoladoras, taladros y más.", activo: "1" }, { from: "rubro&nuevo=1" });
+  assert.equal(r.status, 303, errsOf(r).join()); assert.match(loc(r), /id=herramientas-electricas/);
+  r = await o.post("rubro&nuevo=1", { action: "save", nombre: "Chapas", descripcion: "Otra vez.", activo: "1" }, { from: "rubro&nuevo=1" }); assert.match(errsOf(r).join(), /Ya hay un rubro con ese nombre/);
+  r = await o.post("rubro&nuevo=1", { action: "save", nombre: "x".repeat(61), descripcion: "", activo: "1" }, { from: "rubro&nuevo=1" }); assert.match(errsOf(r).join(" | "), /máximo 60.*Completá «Descripción corta»/s);
+  // renombrar no cambia el slug
+  await o.post("rubro&id=herramientas-electricas", { action: "save", nombre: "Herramientas", descripcion: "Amoladoras, taladros y más.", activo: "1" }, { from: "rubro&id=herramientas-electricas" });
+  let rs = doExport()("rubros.json"); const nuevo = rs.at(-1);
+  assert.deepEqual(nuevo, { id: "herramientas-electricas", slug: "herramientas-electricas", nombre: "Herramientas", descripcion: "Amoladoras, taladros y más.", orden: seed("rubros.json").length + 1, activo: true });
+  // con productos no va a la papelera
+  await o.post("rubro&id=chapas", { action: "trash" }, { from: "rubro&id=chapas" });
+  assert.match(await flashAt(o, "/admin/?p=rubro&id=chapas"), /tiene \d+ productos/); assert.ok(doExport()("rubros.json").some((x) => x.id === "chapas"));
+  // ordenar: el nuevo primero
+  const ids = rs.map((x) => x.id); const order = ["herramientas-electricas", ...ids.filter((x) => x !== "herramientas-electricas")];
+  const form = new URLSearchParams(); form.append("action", "order"); for (const x of order) form.append("orden[]", x);
+  const g = await o.req("/admin/?p=productos&v=rubros"); assert.match(g.text_, /data-sortable/); form.append("_csrf", o.csrf(g.text_));
+  r = await fetch(`${BASE}/admin/?p=productos&v=rubros`, { method: "POST", redirect: "manual", body: form, headers: { cookie: o.cookies(), "x-forwarded-for": o.ip, "content-type": "application/x-www-form-urlencoded" } }); assert.equal(r.status, 303);
+  rs = doExport()("rubros.json"); assert.deepEqual(rs.map((x) => x.id), order); assert.deepEqual(rs.map((x) => x.orden), order.map((_, i) => i + 1));
+  // una lista vieja (falta un rubro) no se aplica
+  const bad = new URLSearchParams(); bad.append("action", "order"); for (const x of order.slice(1)) bad.append("orden[]", x); bad.append("_csrf", o.csrf((await o.req("/admin/?p=productos&v=rubros")).text_));
+  await fetch(`${BASE}/admin/?p=productos&v=rubros`, { method: "POST", redirect: "manual", body: bad, headers: { cookie: o.cookies(), "x-forwarded-for": o.ip, "content-type": "application/x-www-form-urlencoded" } });
+  assert.deepEqual(doExport()("rubros.json").map((x) => x.id), order);
+  // pausar un rubro: se exporta con activo=false (la web lo oculta junto con sus productos)
+  await o.post("productos&v=rubros", { toggle: "herramientas-electricas" }, { from: "productos&v=rubros" });
+  assert.equal(doExport()("rubros.json")[0].activo, false);
+  // papelera → recuperar → borrar para siempre (solo dueño)
+  await o.post("rubro&id=herramientas-electricas", { action: "trash" }, { from: "rubro&id=herramientas-electricas" });
+  assert.ok(!doExport()("rubros.json").some((x) => x.id === "herramientas-electricas"));
+  const s = await staffClient(); assert.doesNotMatch((await s.req("/admin/?p=productos&v=papelera")).text_, /Borrar para siempre/);
+  await s.post("productos&v=papelera", { action: "purge", kind: "rubro", id: "herramientas-electricas" }, { from: "productos&v=papelera" });
+  assert.equal(dbq("SELECT COUNT(*) FROM rubros WHERE id='herramientas-electricas'"), "1", "el empleado no borra definitivo");
+  await o.post("productos&v=papelera", { action: "purge", kind: "rubro", id: "herramientas-electricas" }, { from: "productos&v=papelera" });
+  assert.equal(dbq("SELECT COUNT(*) FROM rubros WHERE id='herramientas-electricas'"), "0");
+  // volver al orden original
+  const back = new URLSearchParams(); back.append("action", "order"); for (const x of ids.filter((x) => x !== "herramientas-electricas")) back.append("orden[]", x); back.append("_csrf", o.csrf((await o.req("/admin/?p=productos&v=rubros")).text_));
+  await fetch(`${BASE}/admin/?p=productos&v=rubros`, { method: "POST", redirect: "manual", body: back, headers: { cookie: o.cookies(), "x-forwarded-for": o.ip, "content-type": "application/x-www-form-urlencoded" } });
+  assert.deepEqual(doExport()("rubros.json"), seed("rubros.json"));
+});
+
+test("etapa 4 · ordenar productos de un rubro reusa sus lugares: el resto del catálogo no se mueve", async () => {
+  const o = await ownerClient(); const before = doExport()("productos.json");
+  const ch = before.filter((p) => p.rubroId === "chapas").map((p) => p.id); assert.ok(ch.length >= 2);
+  const rev = [...ch].reverse();
+  const f = new URLSearchParams(); f.append("action", "order"); for (const x of rev) f.append("orden[]", x); f.append("_csrf", o.csrf((await o.req("/admin/?p=productos&v=ordenar&rubro=chapas")).text_));
+  const r = await fetch(`${BASE}/admin/?p=productos&v=ordenar&rubro=chapas`, { method: "POST", redirect: "manual", body: f, headers: { cookie: o.cookies(), "x-forwarded-for": o.ip, "content-type": "application/x-www-form-urlencoded" } }); assert.equal(r.status, 303);
+  const after = doExport()("productos.json");
+  assert.deepEqual(after.filter((p) => p.rubroId === "chapas").map((p) => p.id), rev);
+  assert.deepEqual(after.filter((p) => p.rubroId !== "chapas").map((p) => p.id), before.filter((p) => p.rubroId !== "chapas").map((p) => p.id), "los demás quedan igual");
+  const slots = (arr) => arr.map((p, i) => (p.rubroId === "chapas" ? i : null)).filter((x) => x !== null);
+  assert.deepEqual(slots(after), slots(before), "ocupan las mismas posiciones");
+});
+
+test("etapa 4 · el empleado edita el catálogo; el historial registra quién hizo qué", async () => {
+  const s = await staffClient();
+  const r = await s.post("producto&id=chapas-chapa-trapezoidal", prodForm({ nombre: "Chapa trapezoidal T101", descripcion: "Editado por el empleado.", media_id: FOTO.id, alt: "Chapas trapezoidales apiladas", foco_x: "30", foco_y: "70.6", "variantes[0][v]": "0,50 mm" }), { from: "producto&id=chapas-chapa-trapezoidal" });
+  assert.equal(r.status, 303);
+  assert.match(dbq("SELECT user_email||' '||action||' '||detail FROM audit_log WHERE action='producto.save' ORDER BY id DESC LIMIT 1"), /emp3@gastaldi\.test producto\.save Chapa trapezoidal T101/);
+  const o = await ownerClient(); assert.match((await o.req("/admin/?p=historial")).text_, /Editó el producto/);
+});
+
+test("etapa 4 · [Chromium, celular] foto grande: se achica a 3000 px y sin GPS en el navegador, muestra el progreso y tras un corte se retoma sin empezar de cero", { timeout: 240000 }, async () => {
+  const { chromium } = await import("playwright-core");
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, extraHTTPHeaders: { "x-forwarded-for": newIp() },
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
+    const page = await ctx.newPage();
+    await page.goto(BASE + "/admin/?p=login"); await page.fill("#email", OWNER.email); await page.fill("#password", OWNER.pw);
+    await Promise.all([page.waitForURL(/p=inicio|admin\/$/), page.click("form button[type=submit]")]);
+    await page.goto(BASE + "/admin/?p=producto&id=chapas-chapa-acanalada");
+    const big = await sharp({ create: { width: 4000, height: 3000, channels: 3, noise: { type: "gaussian", mean: 128, sigma: 60 } } }).jpeg({ quality: 92 })
+      .withExifMerge({ IFD3: { GPSLatitudeRef: "S", GPSLatitude: "34/1 27/1 44/1" }, IFD0: { Make: "iPhone de prueba" } }).toBuffer();
+    assert.equal(exifOf(writeTmp("cel.jpg", big)).GPSLatitudeRef, "S");
+    const seen = { init: [], chunk: [] }; let first = null;
+    page.on("request", (rq) => { const u = rq.url(); if (/a=init/.test(u)) seen.init.push(JSON.parse(rq.postData())); const m = u.match(/a=chunk.*&i=(\d+)/); if (m) { seen.chunk.push(+m[1]); if (m[1] === "0" && !first) first = rq.postDataBuffer(); } });
+    let cuts = 4;   // la parte 1 falla 4 veces seguidas (intento + 3 reintentos automáticos): aparece «Reintentar»
+    await page.route(/a=chunk.*&i=1$/, (route) => (cuts-- > 0 ? route.abort("internetdisconnected") : route.continue()));
+    await page.setInputFiles("#img-pick", { name: "IMG_0001.JPG", mimeType: "image/jpeg", buffer: big });
+    await page.waitForFunction(() => document.querySelector("[data-bar]").value > 0, null, { timeout: 30000 });
+    await page.locator("[data-up-retry]").waitFor({ state: "visible", timeout: 60000 });
+    assert.match(await page.textContent("[data-up-text]"), /Se cortó la conexión/);
+    assert.ok(await page.isVisible("progress[data-bar]"));
+    await page.click("[data-up-retry]");
+    await page.waitForFunction(() => /Foto subida/.test(document.querySelector("[data-up-text]").textContent), null, { timeout: 60000 });
+    assert.equal(seen.init.length, 1, "no se volvió a empezar"); assert.equal(seen.chunk.filter((i) => i === 0).length, 1, "la parte 0 se mandó una sola vez");
+    assert.ok(seen.init[0].size < big.length, `el navegador la achicó: ${seen.init[0].size} < ${big.length}`); assert.match(seen.init[0].name, /\.jpg$/);
+    assert.doesNotMatch(first.subarray(0, 4096).toString("latin1"), /Exif|GPS|iPhone de prueba/, "lo que viaja ya no tiene metadatos");
+    const id = await page.inputValue("[data-media]"); assert.match(id, /^[a-f0-9]{24}$/);
+    assert.equal(dbq(`SELECT w||'x'||h FROM media WHERE id='${id}'`), "3000x2250");
+    assert.equal(exifOf(join(UP, "media", `${id}.jpg`)).GPSLatitudeRef, undefined);
+    // punto de foco: tocar la foto arriba a la izquierda y guardar
+    const box = await page.locator("[data-img]").boundingBox();
+    await page.locator("[data-focus-box]").click({ position: { x: box.width * 0.25, y: box.height * 0.2 } });
+    await page.fill("#f-alt", "Chapas acanaladas en el depósito");
+    await Promise.all([page.waitForURL(/p=producto&id=chapas-chapa-acanalada/), page.click("[data-item-form] .form-actions button[type=submit]")]);
+    const p = doExport()("productos.json").find((x) => x.id === "chapas-chapa-acanalada");
+    assert.equal(p.imagen.media, id); assert.ok(Math.abs(p.imagen.foco.x - 25) <= 2 && Math.abs(p.imagen.foco.y - 20) <= 2, JSON.stringify(p.imagen.foco));
+    assert.equal(p.imagen.alt, "Chapas acanaladas en el depósito");
+  } finally { await browser.close(); }
+});
+
+test("etapa 4 · build: el producto nuevo, su foto optimizada y su punto de foco llegan al HTML estático", { timeout: 600000 }, async () => {
+  const tmp = join(DATA, "build-data"); rmSync(tmp, { recursive: true, force: true });
+  php(join(process.env.GASTALDI_PRIVATE, "app/cli/export-content.php"), tmp);
+  const run = (cmd, args) => execFileSync(cmd, args, { cwd: ROOT, env: process.env, encoding: "utf8", stdio: "pipe", maxBuffer: 256 * 1024 * 1024 });
+  const build = () => { run(process.execPath, ["scripts/gen-php-data.mjs"]); run(process.execPath, [join(ROOT, "node_modules/next/dist/bin/next"), "build"]); };
+  // se pone el export en content/data (guardando una copia en memoria de cada archivo) y se restaura byte a byte al final
+  const DATA_DIR = join(ROOT, "content/data"); const saved = {};
+  for (const f of readdirSync(tmp)) { const p = join(DATA_DIR, f); saved[f] = existsSync(p) ? readFileSync(p) : null; }
+  const manifest = join(ROOT, "content/media.panel.generated.json"); const savedManifest = existsSync(manifest) ? readFileSync(manifest) : null;
+  try {
+    for (const f of readdirSync(tmp)) writeFileSync(join(DATA_DIR, f), readFileSync(join(tmp, f)));
+    const n = JSON.parse(readFileSync(join(tmp, "panel-media.json"), "utf8")).length; assert.ok(n >= 1);
+    let out = run(process.execPath, ["scripts/panel-media.mjs", "--src", join(UP, "media")]); assert.match(out, new RegExp(`${n} procesadas`));
+    out = run(process.execPath, ["scripts/panel-media.mjs", "--src", join(UP, "media")]); assert.match(out, new RegExp(`0 procesadas, ${n} reusadas`), "segunda corrida: todo de la caché");
+    assert.ok(existsSync(join(ROOT, `public/media/p/${FOTO.id}-640.webp`)));
+    build();   // usa content/data recién exportado
+    const html = readFileSync(join(ROOT, "out/productos/index.html"), "utf8");
+    assert.match(html, /Chapa trapezoidal T101/); assert.match(html, new RegExp(`/media/p/${FOTO.id}-640\\.avif`)); assert.match(html, /object-position:30% 70\.6%/);
+    assert.match(html, /0,50 mm/);
+    const cel = doExport()("productos.json").find((x) => x.id === "chapas-chapa-acanalada").imagen;
+    assert.match(html, new RegExp(`object-position:${cel.foco.x}% ${cel.foco.y}%`.replace(/\./g, "\\.")), "también el foco elegido tocando la foto en el celular");
+  } finally {
+    for (const [f, b] of Object.entries(saved)) { const p = join(DATA_DIR, f); if (b === null) rmSync(p, { force: true }); else writeFileSync(p, b); }
+    if (savedManifest === null) rmSync(manifest, { force: true }); else writeFileSync(manifest, savedManifest);
+    rmSync(join(ROOT, "public/media/p"), { recursive: true, force: true });
+    build();   // deja out/ como estaba
+  }
+});

@@ -118,6 +118,33 @@
     });
   });
 
+  // Ordenar (rubros / productos): flechas y arrastrar
+  document.querySelectorAll('[data-sortable]').forEach(function (ol) {
+    var form = ol.closest('form'), state = form.querySelector('[data-order-state]'), dirty = false, dragging = null;
+    function items() { return [].slice.call(ol.children); }
+    function upd() { var it = items(); it.forEach(function (li, i) { li.querySelector('[data-sort-up]').disabled = i === 0; li.querySelector('[data-sort-down]').disabled = i === it.length - 1; }); }
+    function mark() { dirty = true; if (state) state.textContent = 'Cambiaste el orden: falta tocar «Guardar orden».'; upd(); }
+    ol.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return; var li = b.closest('li');
+      if (b.hasAttribute('data-sort-up') && li.previousElementSibling) { ol.insertBefore(li, li.previousElementSibling); mark(); b.disabled ? li.querySelector('[data-sort-down]').focus() : b.focus(); }
+      else if (b.hasAttribute('data-sort-down') && li.nextElementSibling) { ol.insertBefore(li.nextElementSibling, li); mark(); b.disabled ? li.querySelector('[data-sort-up]').focus() : b.focus(); }
+    });
+    ol.addEventListener('dragstart', function (e) { dragging = e.target.closest('li'); if (!dragging) return; dragging.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', ''); } catch (x) {} });
+    ol.addEventListener('dragover', function (e) {
+      if (!dragging) return; e.preventDefault();
+      var over = e.target.closest('li'); if (!over || over === dragging) return;
+      var r = over.getBoundingClientRect(); ol.insertBefore(dragging, e.clientY > r.top + r.height / 2 ? over.nextElementSibling : over);
+    });
+    ol.addEventListener('dragend', function () { if (dragging) { dragging.classList.remove('dragging'); dragging = null; mark(); } });
+    form.addEventListener('submit', function (e) {
+      var s = e.submitter;
+      if (dirty && s && s.name === 'toggle' && !window.confirm('Tenés un orden sin guardar que se va a perder. ¿Seguir igual?')) { e.preventDefault(); return; }
+      dirty = false;
+    }, true);
+    window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+    upd();
+  });
+
   // Vista previa de Google (SEO)
   document.querySelectorAll('form[data-seo]').forEach(function (form) {
     form.querySelectorAll('fieldset.group').forEach(function (fs) {

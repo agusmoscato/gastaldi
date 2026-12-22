@@ -8,6 +8,9 @@ function p_action_label(string $a): string {
     'auth.login' => 'Ingresó al panel', 'auth.logout' => 'Cerró sesión', 'auth.login_fail' => 'Intento de ingreso fallido',
     'auth.reset_request' => 'Pidió recuperar la contraseña', 'auth.reset_done' => 'Cambió la contraseña (link de recuperación)',
     'auth.invite_accept' => 'Creó su contraseña', 'auth.password_change' => 'Cambió su contraseña',
+    'rubro.create' => 'Creó el rubro', 'rubro.save' => 'Editó el rubro', 'rubro.pause' => 'Pausó el rubro', 'rubro.activate' => 'Activó el rubro', 'rubro.trash' => 'Mandó a la papelera el rubro', 'rubro.restore' => 'Recuperó el rubro', 'rubro.purge' => 'Borró para siempre el rubro', 'rubro.order' => 'Cambió el orden de los rubros', 'rubro.restore_version' => 'Restauró una versión del rubro',
+    'producto.create' => 'Creó el producto', 'producto.save' => 'Editó el producto', 'producto.pause' => 'Pausó el producto', 'producto.activate' => 'Activó el producto', 'producto.trash' => 'Mandó a la papelera el producto', 'producto.restore' => 'Recuperó el producto', 'producto.purge' => 'Borró para siempre el producto', 'producto.order' => 'Ordenó los productos de', 'producto.restore_version' => 'Restauró una versión del producto',
+    'media.upload' => 'Subió', 'media.reject' => 'Se rechazó un archivo:',
     'content.save' => 'Guardó cambios en', 'content.restore' => 'Restauró una versión de', 'user.create' => 'Agregó un usuario', 'user.create_cli' => 'Se creó un usuario (por consola)', 'user.reset_cli' => 'Se reseteó una contraseña (por consola)', 'user.delete' => 'Eliminó un usuario', 'user.invite_resend' => 'Reenvió una invitación',
   ];
   return $m[$a] ?? $a;
@@ -19,12 +22,13 @@ function page_inicio(): void {
   p_app_page('Inicio', 'inicio', function () use ($u, $recent) {
     $pend = p_content_pending(); $names = [];
     foreach (ct_sections() as $sec) if (in_array($sec['key'], $pend, true)) $names[] = $sec['title'];
+    if (in_array('catalogo', $pend, true)) $names[] = 'Rubros y productos';
     echo '<section class="card status"><h2>Estado de la web</h2>';
     if ($pend) echo '<p class="big">Tenés ' . count($pend) . ' ' . (count($pend) === 1 ? 'sección editada' : 'secciones editadas') . ' sin publicar.</p><p class="muted">' . h(implode(' · ', $names)) . '</p><p><button class="btn" type="button" disabled>Publicar cambios</button> <small class="muted">La publicación se habilita en una próxima etapa.</small></p>';
     else echo '<p class="big">No hay cambios pendientes.</p><p class="muted">Cuando edites algo vas a ver acá si se está publicando, cuándo fue la última vez y si hubo algún error.</p>';
     echo '</section>';
     echo '<section class="quick" aria-label="Accesos rápidos"><h2>Accesos rápidos</h2><div class="quick-grid">'
-       . '<span class="qa off">' . p_icon('box') . 'Agregar producto<em>Próximamente</em></span>'
+       . '<a class="qa" href="' . p_url('producto', ['nuevo' => 1]) . '">' . p_icon('box') . 'Agregar producto</a>'
        . '<a class="qa" href="' . p_url('contacto') . '#horarios">' . p_icon('clock') . 'Cambiar horario</a>'
        . '<span class="qa off">' . p_icon('upload') . 'Subir fotos a la galería<em>Próximamente</em></span>'
        . '<a class="qa" href="' . p_url('cuenta') . '">' . p_icon('user') . 'Cambiar mi contraseña</a></div></section>';

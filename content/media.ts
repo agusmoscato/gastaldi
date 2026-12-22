@@ -1,7 +1,7 @@
 import raw from "./media.generated.json";
 
 /** Imagen optimizada por `npm run media`: archivos `${base}-${ancho}.avif|webp` en /public. */
-export type Img = { base: string; w: number; h: number; widths: number[]; alt?: string };
+export type Img = { base: string; w: number; h: number; widths: number[]; alt?: string; /** object-position elegido en el panel (punto de foco) */ pos?: string };
 /** Video optimizado: MP4 + WebM + poster. */
 export type Vid = { mp4?: string; webm?: string; posterAvif?: string; posterWebp?: string; w?: number; h?: number };
 export type VidPair = { desktop?: Vid; mobile?: Vid };

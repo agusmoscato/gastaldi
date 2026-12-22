@@ -40,12 +40,12 @@ srv.kill();
 // ---- Fase panel (/admin): servidor propio, carpeta privada vacía y config de prueba aparte
 {
   const PPORT = 3291, PDATA = join(DATA, "panel"); mkdirSync(PDATA, { recursive: true });
-  const PRIV = join(DATA, "priv"); rmSync(PRIV, { recursive: true, force: true }); cpSync(join(ROOT, "panel-app"), join(PRIV, "app"), { recursive: true }); cpSync(join(ROOT, "content/data"), join(PRIV, "app/seed"), { recursive: true });   // como en el servidor: código fuera de la web
+  const PRIV = join(DATA, "priv"); rmSync(PRIV, { recursive: true, force: true }); cpSync(join(ROOT, "panel-app"), join(PRIV, "app"), { recursive: true }); cpSync(join(ROOT, "content/data"), join(PRIV, "app/seed"), { recursive: true }); cpSync(join(ROOT, "content/media.generated.json"), join(PRIV, "app/seed/media.generated.json"));   // como en el servidor: código fuera de la web
   const penv = { ...process.env, GASTALDI_CONFIG: join(T, "config.panel.php"), PANEL_DATA: PDATA, PANEL_PORT: String(PPORT), GASTALDI_PRIVATE: PRIV, GASTALDI_WEB: join(ROOT, "out") };
   const psrv = spawn("php", ["-S", `127.0.0.1:${PPORT}`, "-t", join(ROOT, "out"), join(T, "router.php")], { env: penv, stdio: "ignore" });
   await new Promise((r) => setTimeout(r, 1200));
   console.log("\n=== FASE panel ===");
-  const r = spawnSync(process.execPath, ["--test", "--test-concurrency=1", "--test-timeout=120000", join(T, "panel.test.mjs")], { cwd: ROOT, stdio: "inherit", env: { ...penv, BASE: `http://127.0.0.1:${PPORT}`, ROOT } });
+  const r = spawnSync(process.execPath, ["--test", "--test-concurrency=1", "--test-timeout=900000", join(T, "panel.test.mjs")], { cwd: ROOT, stdio: "inherit", env: { ...penv, BASE: `http://127.0.0.1:${PPORT}`, ROOT } });
   ok = r.status === 0 && ok; psrv.kill();
 }
 

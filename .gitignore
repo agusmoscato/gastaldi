@@ -17,3 +17,6 @@ tests/.tmp
 gastaldi-private
 public_html
 tsconfig.tsbuildinfo
+# fotos del panel: las genera scripts/panel-media.mjs en el deploy (con caché por hash)
+public/media/p/
+content/media.panel.generated.json

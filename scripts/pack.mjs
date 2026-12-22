@@ -25,7 +25,7 @@ if (STAGING) {
   writeFileSync(join(dest, ".htaccess"), readFileSync(join(dest, ".htaccess"), "utf8") + '\n# VERSIÓN DE PRUEBA (build:staging)\n<IfModule mod_headers.c>\n  Header always set X-Robots-Tag "noindex, nofollow"\n</IfModule>\n');
   writeFileSync(join(dest, "api/_lib/staging.flag"), "staging\n");
 }
-for (const f of [".htaccess", "404.html", "index.html", ...(STAGING ? [] : ["sitemap.xml"]), "robots.txt", "api/.htaccess", "api/contacto.php", "api/mayorista.php", "api/token.php", "api/_lib/mailer.php", "api/_lib/site.php", "api/_lib/.htaccess", "admin/index.php", "admin/.htaccess", "admin/assets/admin.css"]) {
+for (const f of [".htaccess", "404.html", "index.html", ...(STAGING ? [] : ["sitemap.xml"]), "robots.txt", "api/.htaccess", "api/contacto.php", "api/mayorista.php", "api/token.php", "api/_lib/mailer.php", "api/_lib/site.php", "api/_lib/.htaccess", "admin/index.php", "admin/.htaccess", "admin/assets/admin.css", "admin/assets/admin.js", "admin/assets/upload.js"]) {
   if (!existsSync(join(dest, f))) throw new Error(`Falta ${f} en public_html`);
 }
 // Config privada: va FUERA de public_html. Se crea una sola vez, con una clave HMAC aleatoria. No se pisa si ya existe.
@@ -41,6 +41,7 @@ if (existsSync(join(dest, "admin/_inc"))) throw new Error("La lógica del panel 
 rmSync(join(priv, "app"), { recursive: true, force: true });
 cpSync(join(ROOT, "panel-app"), join(priv, "app"), { recursive: true });
 cpSync(join(ROOT, "content/data"), join(priv, "app/seed"), { recursive: true });   // valores iniciales del panel (se importan la primera vez)
+cpSync(join(ROOT, "content/media.generated.json"), join(priv, "app/seed/media.generated.json"));   // fotos que ya publica la web (el panel las muestra como "foto actual")
 writeFileSync(join(priv, ".htaccess"), "Require all denied\n");
 rmSync(join(ROOT, NAME + ".zip"), { force: true });
 // bsdtar (incluido en Windows 10+) escribe rutas con "/" y respeta archivos ocultos; Compress-Archive de PowerShell 5 usa "\\" y rompe la extracción en Linux.

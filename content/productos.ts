@@ -1,5 +1,6 @@
 import type { Img } from "./media";
 import { media } from "./media";
+import { panelImg, type PanelRef } from "./panel-media";
 
 export type Producto = {
   id: string;
@@ -15,11 +16,11 @@ export type Producto = {
 
 import data from "./data/productos.json";
 
-/** Los productos viven en content/data/productos.json (lo reemplaza el panel al publicar). Solo los activos; el orden es el del archivo. */
+/** Los productos viven en content/data/productos.json (lo reemplaza el panel al publicar, ya ordenados). Solo los activos; el orden es el del archivo. */
 export const productos: Producto[] = data
   .filter((p) => p.activo !== false)
   .map(({ id, rubroId, nombre, descripcion, destacado, ...rest }) => ({
     id, rubroId, nombre, descripcion, destacado,
     ...("variantes" in rest && rest.variantes ? { variantes: rest.variantes as string[] } : {}),
-    imagen: media.productos[id],
+    imagen: panelImg((rest as { imagen?: PanelRef }).imagen) ?? media.productos[id],
   }));
