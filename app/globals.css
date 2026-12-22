@@ -159,3 +159,20 @@ html[data-hero="1"] .wa-in { opacity: 0; visibility: hidden; pointer-events: non
 .rich li + li { margin-top: .35em; }
 .rich a { color: var(--color-brand); text-decoration: underline; text-underline-offset: 3px; }
 .rich strong { font-weight: 700; }
+
+/* Lista de consulta */
+@keyframes badge-pop { 0% { transform: scale(.4); } 60% { transform: scale(1.25); } 100% { transform: none; } }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes sheet-left { from { transform: translateX(100%); } to { transform: none; } }
+.lista-badge { animation: badge-pop .35s var(--ease-out); }
+.lista-float { animation: pop-in .4s var(--ease-out) both; }
+.lista-fondo { animation: fade .2s ease-out both; }
+.lista-sheet { animation: sheet-up .3s var(--ease-out) both; }
+@media (min-width: 768px) { .lista-sheet { animation-name: sheet-left; } }
+.lista-ok { background: var(--color-brand); color: #fff; border-color: var(--color-brand); }
+.lista-check path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: draw .35s .05s var(--ease-out) forwards; }
+.lista-form { animation: fade .18s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .lista-badge, .lista-float, .lista-fondo, .lista-sheet, .lista-form { animation: none; }
+  .lista-check path { animation: none; stroke-dashoffset: 0; }
+}

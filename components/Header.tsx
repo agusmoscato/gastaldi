@@ -7,6 +7,7 @@ import { BrandMark } from "./Logo";
 import { media } from "@/content/media";
 import { AvisoBar } from "./AvisoBar";
 import { WhatsAppButton } from "./WhatsAppButton";
+import { ListaButton } from "./lista/ListaButton";
 
 export const NAV = [
   { href: "/", label: "Inicio" },
@@ -50,6 +51,7 @@ export function Header() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
+          <ListaButton />
           <WhatsAppButton origen="header" className="btn btn-wa max-sm:!hidden !min-h-11">Consultar</WhatsAppButton>
           <button type="button" className="grid size-12 place-items-center lg:hidden" aria-expanded={open} aria-controls="menu-movil" aria-label={open ? "Cerrar menú" : "Abrir menú"} onClick={() => setOpen(!open)}>
             <span aria-hidden="true" className="relative block h-3.5 w-7">

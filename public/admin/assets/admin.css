@@ -238,3 +238,4 @@ small.warn{display:block;color:#7a4b00;font-weight:600;font-size:.85rem;margin:.
 .checks-grid{display:grid;gap:.35rem .9rem;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
 .check{display:flex;gap:.5rem;align-items:center;min-height:40px;font-weight:500}
 .check input{width:20px;height:20px;min-height:0;accent-color:var(--brand)}
+.wa-prev{white-space:pre-wrap;word-break:break-word;margin:0;padding:.8rem 1rem;border-radius:10px;background:#e7f6e9;border:1px solid #cfe9d3;font:inherit;font-size:.9rem;line-height:1.5}

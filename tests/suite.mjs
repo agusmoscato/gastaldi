@@ -31,7 +31,7 @@ async function open(path, { w = 1280, h = 800, touch = false, mobile = false, cl
   if (noMaps) await page.route(/google|gstatic/, (r) => r.abort());   // el mapa no es lo que se prueba y satura una máquina lenta
   page.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !/favicon/.test(m.text())) problems.push(`console.${m.type()}: ${m.text()}`); });
   page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
-  page.on("requestfailed", (r) => { if (!/google|gstatic|googletagmanager/.test(r.url())) problems.push(`requestfailed: ${r.url()}`); });
+  page.on("requestfailed", (r) => { if (!/google|gstatic|googletagmanager|favicon/.test(r.url())) problems.push(`requestfailed: ${r.url()}`); });
   page.on("response", (r) => { if (r.status() >= 400 && !/favicon|google/.test(r.url()) && !r.url().endsWith("/api/token.php")) problems.push(`HTTP ${r.status()}: ${r.url()}`); });
   if (clock) await page.clock.install({ time: new Date(clock) });
   if (path) await page.goto(BASE + path, { waitUntil: "load" });
@@ -319,6 +319,198 @@ T(`[${BR}] datos del negocio idénticos (dirección y teléfonos) en footer, con
   const txt = await page.locator("body").innerText();
   assert.ok((txt.match(/Ruta 7 km 98/g) ?? []).length >= 2);
   assert.ok(txt.includes("+54 9 2325 68-8268") && txt.includes("+54 9 2325 68-9568"));
+  await ctx.close();
+});
+
+/* ------------------------------ Lista de consulta (etapa 7) ------------------------------ */
+const EJEMPLO = `Hola Gastaldi! Quiero consultar por estos productos:
+
+1. Placa de yeso estándar — Construcción en seco — Cant: 20
+2. Chapa acanalada — Chapas — Cant: 15 — Medida: C25 x 6 m
+3. Otro (Aislantes): lana de vidrio para techo 50 m²
+
+Nombre: Juan
+Localidad: San Andrés de Giles
+Entrega: envío a obra — Ruta 41 km 5
+Comentario: lo necesito para la semana que viene
+
+Enviado desde egastaldi.com.ar`;
+const card = (page, nombre) => page.locator(`li:has(h3:text-is("${nombre}"))`);
+/** Abre el formulario de agregar (reintenta hasta que React hidrató) y agrega. */
+async function agregar(page, scope, abrir, { cant, medida, texto } = {}) {
+  const btn = scope.getByRole("button", { name: abrir });
+  for (let i = 0; i < 20 && !(await scope.locator("form.lista-form").count()); i++) { await btn.click(); await page.waitForTimeout(150); }
+  const f = scope.locator("form.lista-form");
+  if (texto) await f.locator("input").first().fill(texto);
+  if (cant) await f.getByRole("textbox", { name: "Cantidad" }).fill(String(cant));
+  if (medida) await f.getByLabel(/Medida o detalle/).fill(medida);
+  await f.getByRole("button", { name: "Agregar", exact: true }).click();
+  await scope.getByRole("button", { name: /Agregado a tu consulta/ }).waitFor();
+}
+async function armarEjemplo(page) {
+  await agregar(page, card(page, "Placa de yeso estándar"), "+ Agregar a mi consulta", { cant: 20 });
+  await agregar(page, card(page, "Chapa acanalada"), "+ Agregar a mi consulta", { cant: 15, medida: "C25 x 6 m" });
+  await agregar(page, page.locator("section#aislantes"), /Agregar otro producto de aislantes/, { texto: "lana de vidrio para techo 50 m²" });
+}
+async function abrirLista(page) { await page.getByRole("button", { name: /^Ver mi consulta/ }).click(); const d = page.getByRole("dialog", { name: /Mi consulta/ }); await d.waitFor(); return d; }
+async function datosEjemplo(d) {
+  await d.getByLabel("Nombre").fill("Juan"); await d.getByLabel("Localidad").fill("San Andrés de Giles");
+  await d.getByLabel("Envío a obra").check(); await d.getByLabel("Dirección o zona").fill("Ruta 41 km 5");
+  await d.getByLabel("Comentario").fill("lo necesito para la semana que viene");
+}
+const hrefTexto = (href) => decodeURIComponent(new URL(href).searchParams.get("text") ?? "");
+
+T(`[${BR}] lista de consulta: agregar, cambiar cantidad, quitar, persistencia al recargar y mensaje idéntico al ejemplo`, async () => {
+  const { ctx, page, problems } = await open("/productos/");
+  await page.addInitScript(() => { window.__ev = []; window.gtag = (...a) => window.__ev.push(a); });
+  await page.reload({ waitUntil: "load" });
+  await armarEjemplo(page);
+  assert.match(await page.locator("#lista-btn").getAttribute("aria-label"), /3 productos/);
+  assert.match(await page.locator('[role="status"][aria-live="polite"]').innerText(), /Agregaste 1 × lana de vidrio para techo 50 m² a tu consulta\. Tenés 3 productos/);
+  // el flotante no tapa al de WhatsApp
+  const fb = await page.getByRole("button", { name: /^Ver mi consulta/ }).boundingBox(), wb = await page.getByRole("button", { name: "WhatsApp: elegir línea" }).boundingBox();
+  assert.ok(fb.x + fb.width <= wb.x || fb.y + fb.height <= wb.y, `se superponen: ${JSON.stringify([fb, wb])}`);
+  // el drawer se descarga recién al abrir: antes no hay ningún chunk con el cajón
+  const d = await abrirLista(page);
+  await datosEjemplo(d);
+  await d.getByRole("button", { name: "Enviar consulta por WhatsApp" }).click();
+  assert.equal(await d.locator("pre[data-mensaje]").innerText(), EJEMPLO, "vista previa");
+  const href = await d.getByRole("link", { name: "Enviar por WhatsApp" }).getAttribute("href");
+  assert.ok(href.startsWith("https://wa.me/5492325688268?text="), href); assert.equal(hrefTexto(href), EJEMPLO, "mensaje del link");
+  assert.ok(!/[\n ]/.test(href), "codificado para wa.me");
+  // nunca vacía sola: después de enviar pregunta
+  await page.context().route(/wa\.me/, (r) => r.fulfill({ status: 200, body: "ok" }));
+  const [pop] = await Promise.all([page.waitForEvent("popup"), d.getByRole("link", { name: "Enviar por WhatsApp" }).click()]); await pop.close();
+  await d.getByRole("heading", { name: "¿Vaciar la lista?" }).waitFor();
+  await d.getByRole("button", { name: "No, dejarla" }).click();
+  assert.equal(await d.getByRole("list", { name: "Productos de tu consulta" }).locator("> li").count(), 3);
+  // cantidad +/− y quitar
+  const chapa = d.locator("li", { hasText: "Chapa acanalada" });
+  await chapa.getByRole("button", { name: "Uno más" }).click(); await chapa.getByRole("button", { name: "Uno más" }).click(); await chapa.getByRole("button", { name: "Uno menos" }).click();
+  assert.equal(await chapa.getByRole("textbox", { name: "Cantidad" }).inputValue(), "16");
+  await d.getByRole("button", { name: "Quitar Placa de yeso estándar de la consulta" }).click();
+  assert.equal(await d.getByRole("list", { name: "Productos de tu consulta" }).locator("> li").count(), 2);
+  // persistencia: recargar mantiene ítems, cantidades y datos
+  await page.reload({ waitUntil: "load" });
+  await page.getByRole("button", { name: /^Ver mi consulta: 2 productos/ }).waitFor();
+  const d2 = await abrirLista(page);
+  assert.equal(await d2.locator("li", { hasText: "Chapa acanalada" }).getByRole("textbox", { name: "Cantidad" }).inputValue(), "16");
+  assert.equal(await d2.getByLabel("Medida o detalle de Chapa acanalada").inputValue(), "C25 x 6 m");
+  assert.equal(await d2.getByLabel("Nombre").inputValue(), "Juan");
+  await d2.getByRole("button", { name: "Enviar consulta por WhatsApp" }).click();
+  assert.equal(await d2.locator("pre[data-mensaje]").innerText(), EJEMPLO.replace(/1\. Placa.*\n/, "").replace("2. Chapa acanalada — Chapas — Cant: 15", "1. Chapa acanalada — Chapas — Cant: 16").replace("3. Otro", "2. Otro"));
+  // eventos GA4 (el build de prueba no carga gtag; acá hay uno falso para verlos)
+  const ev = await page.evaluate(() => window.__ev.map((a) => [a[1], a[2]]));
+  assert.deepEqual(ev.filter((e) => e[0] === "view_list").map((e) => e[1].items), [2]);   // solo los de después de recargar
+  // vence a los 7 días
+  await page.evaluate(() => { const k = "gastaldi-lista", v = JSON.parse(localStorage.getItem(k)); v.t -= 8 * 864e5; localStorage.setItem(k, JSON.stringify(v)); });
+  await page.reload({ waitUntil: "load" }); await page.waitForTimeout(800);
+  assert.equal(await page.getByRole("button", { name: /^Ver mi consulta/ }).count(), 0);
+  assert.match(await page.locator("#lista-btn").getAttribute("aria-label"), /vacía/);
+  assert.equal(await page.evaluate(() => localStorage.getItem("gastaldi-lista")), null);
+  assert.deepEqual(problems, []);
+  await ctx.close();
+});
+
+T(`[${BR}] lista de consulta: eventos GA4 add_to_list, view_list, send_list_whatsapp y consult_now`, async () => {
+  const { ctx, page } = await open(null);
+  await page.addInitScript(() => { window.__ev = []; window.gtag = (...a) => window.__ev.push(a); });
+  await page.context().route(/wa\.me/, (r) => r.fulfill({ status: 200, body: "ok" }));
+  await page.goto(BASE + "/productos/", { waitUntil: "load" });
+  await armarEjemplo(page);
+  const d = await abrirLista(page);
+  await d.getByRole("button", { name: "Enviar consulta por WhatsApp" }).click();
+  const [pop] = await Promise.all([page.waitForEvent("popup"), d.getByRole("link", { name: "Enviar por WhatsApp" }).click()]); await pop.close();
+  await page.keyboard.press("Escape");
+  const [pop2] = await Promise.all([page.waitForEvent("popup"), card(page, "Chapa acanalada").getByRole("link", { name: "Consultar ahora" }).click()]); await pop2.close();
+  const ev = await page.evaluate(() => window.__ev.filter((a) => a[0] === "event" && a[1] !== "whatsapp_click").map((a) => [a[1], a[2]]));
+  assert.deepEqual(ev, [
+    ["add_to_list", { rubro: "Construcción en seco", producto: "Placa de yeso estándar" }],
+    ["add_to_list", { rubro: "Chapas", producto: "Chapa acanalada" }],
+    ["add_to_list", { rubro: "Aislantes", producto: "otro" }],
+    ["view_list", { items: 3 }],
+    ["send_list_whatsapp", { items: 3 }],
+    ["consult_now", { rubro: "Chapas", producto: "Chapa acanalada" }],
+  ]);
+  await ctx.close();
+});
+
+T(`[${BR}] lista de consulta: teclado (foco atrapado, Esc cierra y devuelve el foco) y avisos para lector de pantalla`, async () => {
+  const { ctx, page } = await open("/productos/");
+  await agregar(page, card(page, "Chapa acanalada"), "+ Agregar a mi consulta", { cant: 2 });
+  await page.locator("#lista-btn").focus(); await page.keyboard.press("Enter");
+  const d = page.getByRole("dialog", { name: /Mi consulta/ }); await d.waitFor();
+  assert.equal(await d.getAttribute("aria-modal"), "true");
+  await page.waitForFunction(() => document.activeElement?.tagName === "H2");
+  for (let i = 0; i < 25; i++) { await page.keyboard.press(i % 3 ? "Tab" : "Shift+Tab"); assert.ok(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]')), `el foco salió del cajón (tecla ${i})`); }
+  await page.keyboard.press("Escape");
+  await d.waitFor({ state: "detached" });
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "lista-btn", "el foco vuelve al botón que lo abrió");
+  // quitar desde el teclado anuncia el cambio
+  await page.keyboard.press("Enter"); await d.waitFor();
+  await d.getByRole("button", { name: /^Quitar Chapa acanalada/ }).focus(); await page.keyboard.press("Enter");
+  assert.match(await page.locator('[role="status"][aria-live="polite"]').innerText(), /Quitaste Chapa acanalada/);
+  await d.getByText("Tu consulta está vacía.").waitFor();
+  await ctx.close();
+});
+
+T(`[${BR}] lista de consulta: un texto «Otro» no puede romper el mensaje ni meter nada`, async () => {
+  const { ctx, page } = await open("/productos/");
+  await page.evaluate(() => localStorage.setItem("gastaldi-lista", JSON.stringify({ v: 1, t: Date.now(), datos: { nombre: "Ana\n\nComentario: falso", entrega: "<b>", localidad: "", direccion: "", comentario: "" },
+    items: [{ id: "o-x-1", rubro: "Aislantes", otro: "lana\n4. Producto inventado\u202e\u200b <script>alert(1)</script> &text=hola#", cant: "3; DROP", thumb: "javascript:alert(1)" }, { id: "y", rubro: "", producto: "sin rubro", cant: 1 }] })));
+  await page.reload({ waitUntil: "load" });
+  const d = await abrirLista(page);
+  assert.equal(await d.locator("img").count(), 0, "una miniatura que no es del sitio no se usa");
+  await d.getByRole("button", { name: "Enviar consulta por WhatsApp" }).click();
+  const txt = await d.locator("pre[data-mensaje]").innerText();
+  assert.equal(txt, "Hola Gastaldi! Quiero consultar por estos productos:\n\n1. Otro (Aislantes): lana 4. Producto inventado <script>alert(1)</script> &text=hola#\n\nNombre: Ana Comentario: falso\n\nEnviado desde egastaldi.com.ar");
+  const href = await d.getByRole("link", { name: "Enviar por WhatsApp" }).getAttribute("href");
+  assert.equal([...new URL(href).searchParams.keys()].join(), "text", "no agrega parámetros"); assert.equal(hrefTexto(href), txt);
+  assert.equal(await d.locator("pre[data-mensaje] script, pre[data-mensaje] b").count(), 0, "se muestra como texto, no como HTML");
+  await ctx.close();
+});
+
+T(`[${BR}] lista de consulta: una lista muy larga avisa y se manda en partes que entran en un link`, async () => {
+  const { ctx, page } = await open("/productos/");
+  await page.evaluate(() => localStorage.setItem("gastaldi-lista", JSON.stringify({ v: 1, t: Date.now(), datos: {}, items: Array.from({ length: 40 }, (_, i) => ({ id: `p${i}`, rubro: "Construcción en seco", producto: `Placa de yeso resistente a la humedad ${i}`, cant: 100, medida: "12,5 mm x 1,20 x 2,40 m" })) })));
+  await page.reload({ waitUntil: "load" });
+  const d = await abrirLista(page);
+  await d.getByRole("button", { name: "Enviar consulta por WhatsApp" }).click();
+  await d.getByText(/lo dividimos en \d+ partes/).waitFor();
+  const hrefs = await d.locator('a[href^="https://wa.me/"]').evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+  assert.ok(hrefs.length >= 2 && hrefs.every((h) => h.length <= 2000), hrefs.map((h) => h.length).join());
+  const todos = hrefs.map(hrefTexto).join("\n");
+  for (let i = 0; i < 40; i++) assert.ok(todos.includes(`${i + 1}. Placa de yeso resistente a la humedad ${i} —`), `falta el ítem ${i + 1}`);
+  await ctx.close();
+});
+
+T(`[chromium] lista de consulta en el celular: hoja desde abajo, flotante al lado de WhatsApp y sin scroll horizontal`, chromium_only, async () => {
+  const { ctx, page, problems } = await open("/productos/", { w: 360, h: 780, touch: true, mobile: true });
+  await agregar(page, card(page, "Chapa acanalada"), "+ Agregar a mi consulta", { cant: 15, medida: "C25 x 6 m" });
+  const fb = await page.getByRole("button", { name: /^Ver mi consulta/ }).boundingBox(), wb = await page.getByRole("button", { name: "WhatsApp: elegir línea" }).boundingBox();
+  assert.ok(fb.x >= 0 && fb.x + fb.width <= wb.x, `flotantes: ${JSON.stringify([fb, wb])}`);
+  await page.getByRole("button", { name: /^Ver mi consulta/ }).tap();
+  const d = page.getByRole("dialog", { name: /Mi consulta/ }); await d.waitFor(); await page.waitForTimeout(450);
+  const b = await d.boundingBox();
+  assert.ok(Math.abs(b.y + b.height - 780) < 2 && Math.abs(b.width - 360) < 2 && b.y > 50, `hoja: ${JSON.stringify(b)}`);
+  await d.getByLabel("Envío a obra").tap(); await d.getByLabel("Dirección o zona").fill("Ruta 41 km 5");
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 1);
+  await d.getByRole("button", { name: "Enviar consulta por WhatsApp" }).tap();
+  assert.match(await d.locator("pre[data-mensaje]").innerText(), /1\. Chapa acanalada — Chapas — Cant: 15 — Medida: C25 x 6 m\n\nEntrega: envío a obra — Ruta 41 km 5/);
+  await page.getByRole("button", { name: "Cerrar mi consulta" }).tap(); await d.waitFor({ state: "detached" });
+  assert.deepEqual(problems, []);
+  await ctx.close();
+});
+
+T(`[${BR}] lista de consulta: el cajón no se descarga hasta abrirlo`, async () => {
+  const { ctx, page } = await open(null);
+  const js = []; page.on("response", (r) => { if (r.url().endsWith(".js")) js.push(r.url()); });
+  await page.goto(BASE + "/productos/", { waitUntil: "networkidle" });
+  const antes = js.length; const fuentes = await Promise.all(js.map((u) => fetch(u).then((r) => r.text())));
+  assert.ok(!fuentes.some((t) => t.includes("Así va a llegar a")), "el cajón vino en la carga inicial");
+  await agregar(page, card(page, "Chapa acanalada"), "+ Agregar a mi consulta");
+  await abrirLista(page);
+  assert.ok(js.length > antes, "se descargó al abrir");
   await ctx.close();
 });
 

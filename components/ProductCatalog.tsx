@@ -7,6 +7,12 @@ import type { Producto } from "@/content/productos";
 import { WhatsAppButton } from "./WhatsAppButton";
 import { Media } from "./Placeholder";
 import { Photo } from "./Photo";
+import { AddToList } from "./lista/AddToList";
+import { listaActiva } from "@/content/lista";
+import type { Img } from "@/content/media";
+
+const corto = (r: Rubro) => r.nombre.split(" / ")[0];
+const thumbOf = (img?: Img) => (img ? `${img.base}-${img.widths[0]}.webp` : undefined);
 
 const norm = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -94,7 +100,7 @@ export function ProductCatalog({ rubros, productos }: { rubros: Rubro[]; product
                 <p className="mt-2 max-w-xl text-muted">{r.descripcion} Consultanos por {r.slug === "tromen" ? r.nombre : r.nombre.split(" / ")[0].toLowerCase()} en Gastaldi, Ruta 7 km 98, San Andrés de Giles.</p>
                 <p className="mt-2 max-w-xl text-sm font-semibold text-brand-dark">El precio depende de la cantidad y del lugar de entrega. Consultanos y te cotizamos al momento.</p>
               </div>
-              <WhatsAppButton rubro={r.nombre} origen="rubro" className="btn btn-dark !h-auto py-2 md:max-w-[17rem] md:shrink-0">Consultar por {r.nombre.split(" / ")[0]}</WhatsAppButton>
+              <WhatsAppButton rubro={r.nombre} origen="rubro" consulta={corto(r)} className="btn btn-dark !h-auto py-2 md:max-w-[17rem] md:shrink-0">Consultar por {r.nombre.split(" / ")[0]}</WhatsAppButton>
             </div>
             {items.length > 0 && (
               <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -108,13 +114,17 @@ export function ProductCatalog({ rubros, productos }: { rubros: Rubro[]; product
                       <h3 className="display text-2xl sm:text-3xl break-words">{p.nombre}</h3>
                       <p className="mt-2 text-sm text-muted">{p.descripcion}</p>
                       {p.variantes && p.variantes.length > 0 && <p className="mt-2 text-sm"><span className="font-semibold">Medidas / variantes:</span> {p.variantes.join(" · ")}</p>}
-                      <div className="mt-auto pt-4"><WhatsAppButton rubro={r.nombre} producto={p.nombre} origen="producto" className="btn btn-wa w-full" /></div>
+                      <div className="mt-auto grid gap-2 pt-4">
+                        <WhatsAppButton rubro={r.nombre} producto={p.nombre} origen="producto" consulta={corto(r)} className="btn btn-wa w-full">{listaActiva ? "Consultar ahora" : undefined}</WhatsAppButton>
+                        {listaActiva && <AddToList rubro={corto(r)} producto={p.nombre} base={`p-${p.id}`} thumb={thumbOf(p.imagen ?? r.imagen)} variantes={p.variantes} />}
+                      </div>
                     </div>
                   </div></Reveal></li>
                 ))}
               </ul>
             )}
             <p className="mt-5 text-sm text-muted">¿Buscás otro producto de {r.nombre.split(" / ")[0].toLowerCase()}? Consultanos, aunque no esté en la lista.</p>
+            {listaActiva && <AddToList otro rubro={corto(r)} base={`o-${r.id}`} thumb={thumbOf(r.imagen)} />}
           </section>
         ))}
       </div>

@@ -34,3 +34,4 @@ export function IconByName({ name, className }: { name: string; className?: stri
   const I = BY_NAME[name as keyof typeof BY_NAME] ?? BoxIcon;
   return <I className={className} />;
 }
+export function ListIcon({ className }: { className?: string }) { return <svg viewBox="0 0 24 24" {...L} className={className} aria-hidden="true"><path d="M9 4h6v3H9zM9 5.5H6v15h12v-15h-3" /><path d="M9 11h6M9 14.5h6M9 18h3" /></svg>; }

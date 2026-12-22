@@ -11,7 +11,7 @@ const PS_ICONOS = ['grid' => 'Cuadrícula (rubros)', 'warehouse' => 'Galpón (de
   'box' => 'Caja (productos)', 'advice' => 'Globo de diálogo (asesoramiento)', 'truck' => 'Camión (entregas)', 'volume' => 'Pila (mayorista)'];
 /** Secciones por archivo del sitio: content key «inicio.portada» → inicio.json → «portada». */
 const PS_KEYS = ['inicio' => ['portada', 'franja', 'ventana', 'laser', 'porque', 'galeria', 'cta'], 'nosotros' => ['historia', 'fotos', 'video', 'local', 'zona', 'equipo'],
-  'mayoristas' => ['portada', 'beneficios', 'whatsapp', 'formulario']];
+  'mayoristas' => ['portada', 'beneficios', 'whatsapp', 'formulario'], 'lista' => ['estado', 'mensaje']];
 
 /** Video que hoy publica la web (npm run media), para mostrarlo en el panel mientras no haya uno propio. */
 function ps_site_video(string $uso): array {
@@ -121,6 +121,19 @@ function ps_sections(): array {
     'seo-img' => ['page' => 'seo', 'title' => 'Imagen para compartir', 'key' => 'seo.imagenes', 'stack' => true,
       'intro' => 'La foto que aparece al compartir el link en WhatsApp, Facebook o LinkedIn. Se recorta a 1200 × 630: tocá la foto para elegir qué parte queda. Sin foto propia se usa la imagen general del sitio.',
       'fields' => ps_og_fields()],
+    /* ------------------------------ Lista de consulta ------------------------------ */
+    'l-estado' => ['page' => 'lista', 'title' => 'Lista de consulta', 'key' => 'lista.estado', 'stack' => true,
+      'intro' => 'En Productos, cada producto tiene «Agregar a mi consulta»: la persona arma una lista y la manda toda junta por WhatsApp. Apagada, quedan solo los botones de consulta directa.',
+      'fields' => [['name' => 'activa', 'type' => 'toggle', 'label' => 'Mostrar la lista de consulta en la web']]],
+    'l-mensaje' => ['page' => 'lista', 'title' => 'Textos del mensaje', 'key' => 'lista.mensaje', 'stack' => true,
+      'intro' => 'El principio y el final del mensaje que llega por WhatsApp, y cómo se escribe cada forma de entrega. Los productos y los datos de la persona se completan solos.',
+      'fields' => [
+        ['name' => 'saludo', 'type' => 'text', 'label' => 'Primera línea', 'max' => 120, 'required' => true],
+        ['name' => 'pie', 'type' => 'text', 'label' => 'Última línea', 'max' => 80, 'help' => 'Opcional. Sirve para saber que el mensaje vino de la web.'],
+        ['name' => 'retiro', 'type' => 'text', 'label' => 'Entrega: retiro', 'max' => 40, 'required' => true],
+        ['name' => 'envio', 'type' => 'text', 'label' => 'Entrega: envío', 'max' => 40, 'required' => true],
+      ],
+      'preview' => fn(array $v) => '<pre class="wa-prev">' . h(ps_lista_ejemplo($v)) . '</pre>'],
     /* ------------------------------ Mayoristas ------------------------------ */
     'm-portada' => ['page' => 'mayoristas', 'title' => 'Encabezado', 'key' => 'mayoristas.portada', 'stack' => true,
       'intro' => 'El título y la bajada de la página Venta mayorista.',
@@ -270,5 +283,13 @@ function ps_review_items(): array {
 }
 
 function page_home(): void { ct_page('home', 'Página de inicio', 'Los textos, fotos y videos de la página principal. Lo que guardes se ve en la web después de publicar.'); }
+/** El mensaje de ejemplo con los textos guardados (mismo formato que lib/lista.ts). */
+function ps_lista_ejemplo(array $t): string {
+  $l = [($t['saludo'] ?? ''), '', '1. Placa de yeso estándar — Construcción en seco — Cant: 20', '2. Chapa acanalada — Chapas — Cant: 15 — Medida: C25 x 6 m', '3. Otro (Aislantes): lana de vidrio para techo 50 m²', '',
+    'Nombre: Juan', 'Localidad: San Andrés de Giles', 'Entrega: ' . ($t['envio'] ?? '') . ' — Ruta 41 km 5', 'Comentario: lo necesito para la semana que viene'];
+  if (($t['pie'] ?? '') !== '') array_push($l, '', $t['pie']);
+  return implode("\n", $l) . "\n\n(Con retiro: «Entrega: " . ($t['retiro'] ?? '') . "»)";
+}
+function page_lista(): void { ct_page('lista', 'Lista de consulta', 'La lista que arma la persona en Productos y manda por WhatsApp.'); }
 function page_mayoristas(): void { ct_page('mayoristas', 'Mayoristas', 'Los textos de Venta mayorista, los beneficios y los rubros del formulario de cotización.'); }
 function page_nosotros(): void { ct_page('nosotros', 'Nosotros', 'La historia, las fotos, el video y el equipo. Lo que guardes se ve en la web después de publicar.'); }

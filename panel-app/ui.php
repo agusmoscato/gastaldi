@@ -33,7 +33,7 @@ function p_sections(): array {
     ['nosotros',  'Nosotros',             'users',    true,  false],
     ['mayoristas','Mayoristas',           'truck',    true,  false],
     ['contacto',  'Contacto y datos',     'phone',    true,  false],
-    ['lista',     'Lista de consulta',    'list',     false, false],
+    ['lista',     'Lista de consulta',    'list',     true,  false],
     ['seo',       'SEO',                  'search',   true,  false],
     ['usuarios',  'Usuarios',             'shield',    true,  true],
     ['historial', 'Historial',            'clock',    true,  false],

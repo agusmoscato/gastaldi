@@ -23,7 +23,7 @@ p_session_start();
 
 $page = (string)($_GET['p'] ?? '');
 $public = ['login', 'forgot', 'reset'];
-$private = ['inicio', 'cuenta', 'usuarios', 'historial', 'pronto', 'contacto', 'seo', 'productos', 'producto', 'rubro', 'home', 'nosotros', 'mayoristas'];
+$private = ['inicio', 'cuenta', 'usuarios', 'historial', 'pronto', 'contacto', 'seo', 'productos', 'producto', 'rubro', 'home', 'nosotros', 'mayoristas', 'lista'];
 
 if ($page === 'logout') page_logout();
 if (in_array($page, $public, true)) { ('page_' . $page)(); exit; }

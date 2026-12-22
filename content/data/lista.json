@@ -1,0 +1,11 @@
+{
+    "estado": {
+        "activa": true
+    },
+    "mensaje": {
+        "saludo": "Hola Gastaldi! Quiero consultar por estos productos:",
+        "pie": "Enviado desde egastaldi.com.ar",
+        "retiro": "retiro en el local",
+        "envio": "envío a obra"
+    }
+}

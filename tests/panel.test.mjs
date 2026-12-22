@@ -1147,3 +1147,25 @@ test("build: Mayoristas (beneficios y opciones del formulario, también en el PH
     build();
   }
 });
+
+/* =============================== Etapa 7: lista de consulta =============================== */
+test("etapa 7 · Lista de consulta en el panel: prender/apagar y textos del mensaje, con vista previa y export", async () => {
+  assert.deepEqual(doExport()("lista.json"), seed("lista.json"), "sin ediciones el export es idéntico");
+  assert.match(loc(await new C().req("/admin/?p=lista")), /p=login/);
+  const o = await ownerClient();
+  let page = (await o.req("/admin/?p=lista")).text_;
+  assert.match(page, /id="l-estado"/); assert.match(page, /id="l-mensaje"/); assert.match(page, /name="activa" value="1" checked/);
+  assert.match(page, /<pre class="wa-prev">Hola Gastaldi! Quiero consultar por estos productos:\n\n1\. Placa de yeso estándar — Construcción en seco — Cant: 20/);
+  let r = await section(o, "l-mensaje", { saludo: "", pie: "", retiro: "retiro en el local", envio: "envío a obra" }, "lista"); assert.equal(r.status, 200); assert.ok(r.errs.length >= 1);
+  r = await section(o, "l-mensaje", { saludo: "Hola! Les paso mi lista:", pie: "", retiro: "paso a buscar", envio: "envío" }, "lista"); assert.equal(r.status, 303, JSON.stringify(r.errs));
+  r = await section(o, "l-estado", {}, "lista"); assert.equal(r.status, 303);
+  const ex = doExport()("lista.json");
+  assert.deepEqual(ex, { estado: { activa: false }, mensaje: { saludo: "Hola! Les paso mi lista:", pie: "", retiro: "paso a buscar", envio: "envío" } });
+  page = (await o.req("/admin/?p=lista")).text_;
+  assert.match(page, /<pre class="wa-prev">Hola! Les paso mi lista:/); assert.doesNotMatch(page, /name="activa" value="1" checked/);
+  assert.match(page, /Entrega: envío — Ruta 41 km 5/); assert.doesNotMatch(page.split('class="wa-prev"')[1].split("</pre>")[0], /egastaldi/, "sin pie no hay última línea");
+  // dejarla como estaba para las pruebas que siguen
+  assert.equal((await section(o, "l-estado", { activa: "1" }, "lista")).status, 303);
+  assert.equal((await section(o, "l-mensaje", seed("lista.json").mensaje, "lista")).status, 303);
+  assert.deepEqual(doExport()("lista.json"), seed("lista.json"));
+});
