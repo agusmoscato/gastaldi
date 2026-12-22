@@ -1,5 +1,5 @@
 <?php
-// GENERADO por scripts/gen-php-data.mjs desde content/rubros.ts. No editar a mano.
+// GENERADO por scripts/gen-php-data.mjs desde content/data/rubros.json. No editar a mano.
 return ['rubros' => [
  'Molduras y terminaciones',
  'Construcción en seco / Drywall',

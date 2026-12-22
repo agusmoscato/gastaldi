@@ -37,6 +37,17 @@ let srv = await startServer();
 for (const b of browsers) { console.log(`\n=== FASE base · ${b} ===`); ok = suite("base", b) && ok; }
 srv.kill();
 
+// ---- Fase panel (/admin): servidor propio, carpeta privada vacía y config de prueba aparte
+{
+  const PPORT = 3291, PDATA = join(DATA, "panel"); mkdirSync(PDATA, { recursive: true });
+  const penv = { ...process.env, GASTALDI_CONFIG: join(T, "config.panel.php"), PANEL_DATA: PDATA, PANEL_PORT: String(PPORT) };
+  const psrv = spawn("php", ["-S", `127.0.0.1:${PPORT}`, "-t", join(ROOT, "out"), join(T, "router.php")], { env: penv, stdio: "ignore" });
+  await new Promise((r) => setTimeout(r, 1200));
+  console.log("\n=== FASE panel ===");
+  const r = spawnSync(process.execPath, ["--test", "--test-concurrency=1", "--test-timeout=120000", join(T, "panel.test.mjs")], { cwd: ROOT, stdio: "inherit", env: { ...penv, BASE: `http://127.0.0.1:${PPORT}`, ROOT } });
+  ok = r.status === 0 && ok; psrv.kill();
+}
+
 // ---- Fase media
 if (process.env.E2E_MEDIA !== "0") {
   if (realMedia()) { console.log("\n⚠ media-raw tiene archivos reales: no genero medios de prueba para no pisarlos. Fase media omitida."); }

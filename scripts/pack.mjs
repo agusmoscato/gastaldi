@@ -25,7 +25,7 @@ if (STAGING) {
   writeFileSync(join(dest, ".htaccess"), readFileSync(join(dest, ".htaccess"), "utf8") + '\n# VERSIÓN DE PRUEBA (build:staging)\n<IfModule mod_headers.c>\n  Header always set X-Robots-Tag "noindex, nofollow"\n</IfModule>\n');
   writeFileSync(join(dest, "api/_lib/staging.flag"), "staging\n");
 }
-for (const f of [".htaccess", "404.html", "index.html", ...(STAGING ? [] : ["sitemap.xml"]), "robots.txt", "api/.htaccess", "api/contacto.php", "api/mayorista.php", "api/token.php", "api/_lib/mailer.php", "api/_lib/site.php", "api/_lib/.htaccess"]) {
+for (const f of [".htaccess", "404.html", "index.html", ...(STAGING ? [] : ["sitemap.xml"]), "robots.txt", "api/.htaccess", "api/contacto.php", "api/mayorista.php", "api/token.php", "api/_lib/mailer.php", "api/_lib/site.php", "api/_lib/.htaccess", "admin/index.php", "admin/.htaccess", "admin/_inc/.htaccess", "admin/_inc/core.php", "admin/assets/admin.css"]) {
   if (!existsSync(join(dest, f))) throw new Error(`Falta ${f} en public_html`);
 }
 // Config privada: va FUERA de public_html. Se crea una sola vez, con una clave HMAC aleatoria. No se pisa si ya existe.

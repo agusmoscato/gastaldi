@@ -14,15 +14,15 @@ Todo el contenido vive en `/content`:
 
 | Qué | Archivo |
 |---|---|
-| **Números de WhatsApp**, dirección, horarios, redes, email de formularios, Search Console, Google Business Profile, `horarios.confirmados` | `content/site.config.ts` |
+| **Números de WhatsApp**, dirección, horarios, redes, email de formularios, Search Console, Google Business Profile, `horarios.confirmados` | `content/data/site.json` (`site.config.ts` solo lo lee) |
 | Número que usan los botones "Consultar" | `whatsapp.whatsappPrimary` (por defecto Línea 1) |
-| Rubros (nombre, descripción, imagen, orden) | `content/rubros.ts` |
-| Productos (`rubroId`, nombre, descripción, `variantes`, `imagen`, `destacado`) | `content/productos.ts` |
+| Rubros (nombre, descripción, orden, activo) | `content/data/rubros.json` (la foto sale de `npm run media`) |
+| Productos (`rubroId`, nombre, descripción, `variantes`, `destacado`, `activo`) | `content/data/productos.json` |
 | Marcas / opiniones / galería | `marcas.ts`, `testimonios.ts`, `galeria.ts` (vacías = la sección se oculta) |
 | Verde de marca | Sale solo del logo (ver *Logo y verde de marca*). Sin logo: `--color-brand` en `app/globals.css` |
 | **Aviso de vacaciones** (texto + fechas) | `aviso` en `content/site.config.ts` |
 
-**Agregar un rubro** (ej. "Campo"): sumar un objeto en `rubros.ts` y sus productos con ese `rubroId`. Aparece solo en Inicio, Productos y el formulario.
+**Agregar un rubro** (ej. "Campo"): sumar un objeto en `content/data/rubros.json` y sus productos con ese `rubroId`. Aparece solo en Inicio, Productos y el formulario.
 Páginas por rubro (`/productos/[rubro]`) o un CMS headless: los componentes reciben datos por props, solo hay que cambiar la fuente en `content/`.
 
 ## Aviso de cierre (vacaciones)
@@ -121,6 +121,29 @@ Solo puede existir **un** registro SPF por dominio: si ya hay uno, sumar el `inc
 1. Crear un widget en Cloudflare → Turnstile (dominio `egastaldi.com.ar`). Copiar *site key* y *secret key*.
 2. `gastaldi-private/config.php`: `'turnstile' => ['enabled' => true, 'secret' => 'LA_SECRET']`.
 3. `.env.local` → `NEXT_PUBLIC_TURNSTILE_SITEKEY=LA_SITE_KEY` y volver a generar (`npm run build:hostinger`). La CSP ya permite `challenges.cloudflare.com`.
+
+## Panel de administración (`/admin/`) — etapa 2: acceso y seguridad
+PHP nativo + SQLite, sin Composer. El sitio público sigue siendo estático; el panel es lo único con lógica de servidor. Código en `public/admin/` (viaja con cada build); **la base, las sesiones y los uploads viven en `gastaldi-private/data/`**, fuera de `public_html`. Los datos del sitio están en `content/data/*.json` (el panel los va a generar y el Action los va a reemplazar antes de `next build`).
+
+**Estado:** hecho login, sesión, recuperación por mail, cambio de contraseña, usuarios (3 + Moscode), historial y bloqueo por intentos. Las pantallas de contenido, publicación y lista de consulta llegan en las etapas siguientes (el menú las muestra como "Próximamente").
+
+### Instalar en Hostinger
+1. Subir el sitio como siempre (`public_html/` incluye `admin/`) y la carpeta privada **fuera** de `public_html`: `~/domains/egastaldi.com.ar/gastaldi-private/` (con `config.php`).
+2. En `config.php` agregar (opcional, recomendado): `'panel_url' => 'https://egastaldi.com.ar/admin/'` (los links de los mails salen de acá, nunca del encabezado Host). `mail_from` tiene que ser una casilla real del dominio.
+3. La carpeta privada de **staging** (`gastaldi.moscode.com.ar`) es otra, también fuera de lo público. Si no queda como hermana de su `public_html`, crear `public_html/api/_lib/private-path.php` con `<?php return '/home/USUARIO/ruta/a/gastaldi-private-staging';` (esa carpeta está bloqueada por `.htaccess`).
+4. Crear el primer usuario por SSH (hPanel → SSH Access). Imprime una contraseña temporal una sola vez; el usuario debe cambiarla al entrar:
+```bash
+php ~/domains/egastaldi.com.ar/public_html/admin/_inc/cli/create-user.php dueno@mail.com "Nombre" owner
+php ~/domains/egastaldi.com.ar/public_html/admin/_inc/cli/create-user.php soporte@moscode.com.ar "Moscode" moscode
+php ~/domains/egastaldi.com.ar/public_html/admin/_inc/cli/create-user.php dueno@mail.com --reset    # olvidó todo y no tiene mail: nueva contraseña temporal
+```
+5. Entrar a `https://egastaldi.com.ar/admin/`. Si aparece "Falta la configuración", el panel no encuentra `gastaldi-private/config.php`.
+
+### Seguridad implementada
+Contraseñas Argon2id (bcrypt si el PHP no lo tiene), mínimo 10 caracteres · cookie `HttpOnly`, `Secure` (en HTTPS), `SameSite=Strict`, ID regenerado al entrar, vence a las 8 h o a los 60 min sin uso · cambiar la contraseña cierra las otras sesiones · CSRF en todo POST (token + Origin) · 5 intentos fallidos cada 15 min por IP y por usuario (con aviso de cuánto falta) · recuperación con link de un solo uso de 30 min, sin revelar si el email existe · CSP sin `unsafe-inline`, `noindex`, `no-store`, `frame-ancestors 'none'`, bloqueado en `robots.txt` · `_inc/` denegada por `.htaccess` y solo `index.php` se ejecuta · todo queda en el historial (nunca contraseñas ni tokens). Nota: el bloqueo por usuario permite que alguien tire 5 intentos a propósito para frenar un ingreso 15 min; es el costo de proteger contra fuerza bruta.
+
+### Probar el panel
+`npm run test:e2e` incluye la fase "panel" (19 pruebas: acceso sin sesión, login, CSRF, bloqueo, sesión, contraseñas, recuperación, usuarios, XSS). Los tests no corren las reglas del `.htaccess`: verificar en el hosting real que `/admin/_inc/core.php` y `/admin/assets/cualquier.php` dan 403.
 
 ## Seguridad (`public/.htaccess`)
 HTTPS forzado y **una sola versión: sin www** (`https://egastaldi.com.ar`), con 301. Para preferir `www`, invertir la regla 1 del `.htaccess` y `url` en `site.config.ts`. Headers: HSTS (1 año), `nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy` restrictiva, COOP y **Content-Security-Policy** ajustada a lo que usa el sitio (propio + Google Analytics/Tag Manager + embed de Google Maps + Turnstile). Nota: `script-src` lleva `'unsafe-inline'` porque la exportación estática de Next.js inyecta scripts de hidratación en línea; no hay forma de ponerles nonce sin servidor. Además: `Options -Indexes`, `ServerSignature Off`, bloqueo de `_lib/`, archivos ocultos, `*.log`, `*.md`, `*.env`.

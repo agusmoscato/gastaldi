@@ -11,27 +11,13 @@ export type Rubro = {
   orden: number;
 };
 
-/**
- * Orden = prioridad comercial de estos meses. Para sumar "Campo": agregar un objeto acá (y sus productos).
- * TODO: preguntar qué productos de campo mostrar.
- */
-const base: Omit<Rubro, "orden" | "imagen">[] = [
-  { id: "molduras", slug: "molduras-y-terminaciones", nombre: "Molduras y terminaciones", descripcion: "Molduras, zócalos y detalles para terminar cada ambiente." },
-  { id: "seco", slug: "construccion-en-seco", nombre: "Construcción en seco / Drywall", descripcion: "Perfilería, PVC, placas de yeso y masillas." },
-  { id: "hierros", slug: "hierros-y-mallas", nombre: "Hierros y mallas", descripcion: "Barras, mallas y hierros para estructuras y losas." },
-  { id: "chapas", slug: "chapas", nombre: "Chapas", descripcion: "Chapas para techos, cerramientos y trabajos a medida." },
-  { id: "perfileria", slug: "perfileria", nombre: "Perfilería", descripcion: "Perfiles, tubos y caños estructurales." },
-  { id: "porcelanatos", slug: "porcelanatos-y-ceramicas", nombre: "Porcelanatos y cerámicas", descripcion: "Terminaciones para pisos y paredes." },
-  { id: "pisos", slug: "pisos", nombre: "Pisos", descripcion: "Pisos para interior y exterior." },
-  { id: "aislantes", slug: "aislantes", nombre: "Aislantes", descripcion: "Aislación térmica e hidrófuga para obra." },
-  { id: "maderas", slug: "maderas", nombre: "Maderas nativas, fenólicos y OSB", descripcion: "Maderas nativas, placas fenólicas y OSB." },
-  { id: "melamina", slug: "melamina", nombre: "Melamina", descripcion: "Placas melamínicas para muebles y revestimientos." },
-  { id: "sanitarios", slug: "sanitarios", nombre: "Sanitarios", descripcion: "Inodoros, bidets, lavatorios y accesorios." },
-  { id: "griferias", slug: "griferias", nombre: "Griferías", descripcion: "Griferías para baño y cocina." },
-  { id: "aberturas", slug: "aberturas", nombre: "Aberturas", descripcion: "Puertas y ventanas para interior y exterior." },
-  { id: "plomeria", slug: "plomeria", nombre: "Plomería", descripcion: "Caños, conexiones, tanques y termotanques." },
-  { id: "tromen", slug: "tromen", nombre: "Tromen", descripcion: "Calefacción, parrillas y línea gourmet." },
-  { id: "corralon", slug: "corralon-de-materiales", nombre: "Corralón de materiales", descripcion: "Materiales de construcción tradicional." },
-];
+import data from "./data/rubros.json";
 
-export const rubros: Rubro[] = base.map((r, i) => ({ ...r, orden: i + 1, imagen: media.rubros[r.slug] }));
+/**
+ * Los rubros viven en content/data/rubros.json (lo reemplaza el panel al publicar). Solo se muestran los activos, ordenados por `orden`.
+ * La foto se asigna sola desde media (npm run media).
+ */
+export const rubros: Rubro[] = data
+  .filter((r) => r.activo !== false)
+  .sort((a, b) => a.orden - b.orden)
+  .map((r) => ({ id: r.id, slug: r.slug, nombre: r.nombre, descripcion: r.descripcion, orden: r.orden, imagen: media.rubros[r.slug] }));

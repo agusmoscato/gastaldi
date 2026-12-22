@@ -1,0 +1,20 @@
+# Panel de administración. Sin indexar, sin cache, CSP estricta (sin scripts ni estilos en línea).
+Options -Indexes
+DirectoryIndex index.php
+<IfModule mod_headers.c>
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+  Header always set X-Frame-Options "DENY"
+  Header always set X-Robots-Tag "noindex, nofollow, noarchive"
+  Header always set Referrer-Policy "same-origin"
+  Header always set Cache-Control "no-store, max-age=0"
+</IfModule>
+<IfModule mod_expires.c>
+  ExpiresActive Off
+</IfModule>
+# Solo index.php se ejecuta; cualquier otro .php de esta carpeta (por si alguien sube uno) se bloquea.
+<FilesMatch "\.(php|phtml|phar)$">
+  Require all denied
+</FilesMatch>
+<Files "index.php">
+  Require all granted
+</Files>

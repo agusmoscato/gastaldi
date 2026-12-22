@@ -1,0 +1,7 @@
+# Archivos estáticos del panel (versionados con ?v=): sí se pueden cachear en el navegador.
+<IfModule mod_headers.c>
+  Header always set Cache-Control "private, max-age=86400"
+</IfModule>
+<FilesMatch "\.(php|phtml|phar)$">
+  Require all denied
+</FilesMatch>

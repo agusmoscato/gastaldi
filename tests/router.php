@@ -10,7 +10,8 @@ $root = $_SERVER['DOCUMENT_ROOT'];
 $path = rawurldecode(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
 
 static $headers = null;
-$ht = __DIR__ . '/../public/.htaccess';
+$isAdmin = (bool)preg_match('~^/admin(/|$)~', $path);
+$ht = __DIR__ . ($isAdmin ? '/../public/admin/.htaccess' : '/../public/.htaccess');   // el panel lleva su propia CSP
 if (is_file($ht) && preg_match_all('/^\s*Header always set (\S+) "(.*)"\s*$/m', file_get_contents($ht), $m, PREG_SET_ORDER)) {
   foreach ($m as $h) header($h[1] . ': ' . str_replace('\"', '"', $h[2]));
 }
@@ -20,10 +21,11 @@ foreach (headers_list() as $line) {
   if (stripos($line, 'Content-Security-Policy:') === 0) { header_remove('Content-Security-Policy'); header(str_replace('; upgrade-insecure-requests', '', $line)); }
 }
 
+if ($isAdmin && (preg_match('~^/admin/_inc(/|$)~', $path) || (preg_match('~\.(php|phtml|phar)$~i', $path) && $path !== '/admin/index.php'))) { http_response_code(403); readfile("$root/404.html"); return true; }   // como el .htaccess del panel
 if (preg_match('~(^|/)\.(?!well-known)|^/api/_lib(/|$)|\.(log|md|env|ini|sql|bak)$~i', $path)) { http_response_code(403); readfile("$root/404.html"); return true; }
 
 $file = $root . $path;
-if (is_dir($file)) $file = rtrim($file, '/') . '/index.html';
+if (is_dir($file)) $file = rtrim($file, '/') . (is_file(rtrim($file, '/') . '/index.php') ? '/index.php' : '/index.html');
 if (!is_file($file)) { http_response_code(404); header('Content-Type: text/html; charset=utf-8'); readfile("$root/404.html"); return true; }
 if (str_ends_with($file, '.php')) { chdir(dirname($file)); require $file; return true; }
 

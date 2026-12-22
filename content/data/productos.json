@@ -1,0 +1,274 @@
+[
+  {
+    "id": "molduras-moldura-de-terminacion",
+    "rubroId": "molduras",
+    "nombre": "Moldura de terminación",
+    "descripcion": "Para terminaciones de cielorrasos, paredes y aberturas.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "molduras-zocalo",
+    "rubroId": "molduras",
+    "nombre": "Zócalo",
+    "descripcion": "Terminación entre pared y piso.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "hierros-hierro-nervurado",
+    "rubroId": "hierros",
+    "nombre": "Hierro nervurado",
+    "descripcion": "Barras para armado de estructuras.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "hierros-malla-electrosoldada",
+    "rubroId": "hierros",
+    "nombre": "Malla electrosoldada",
+    "descripcion": "Malla para losas, contrapisos y pisos.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "chapas-chapa-acanalada",
+    "rubroId": "chapas",
+    "nombre": "Chapa acanalada",
+    "descripcion": "Para techos y cerramientos.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "chapas-chapa-lisa-laminada",
+    "rubroId": "chapas",
+    "nombre": "Chapa lisa laminada",
+    "descripcion": "Para trabajos a medida y corte láser.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "perfileria-perfil-c",
+    "rubroId": "perfileria",
+    "nombre": "Perfil C",
+    "descripcion": "Perfil estructural para entramados y techos.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "perfileria-tubo-estructural",
+    "rubroId": "perfileria",
+    "nombre": "Tubo estructural",
+    "descripcion": "Tubos para estructuras, rejas y portones.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "seco-placa-de-yeso-estandar",
+    "rubroId": "seco",
+    "nombre": "Placa de yeso estándar",
+    "descripcion": "Placa para cielorrasos y tabiques interiores.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "seco-perfileria-para-placa-de-yeso",
+    "rubroId": "seco",
+    "nombre": "Perfilería para placa de yeso",
+    "descripcion": "Soleras y montantes para tabiquería.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "seco-masilla-para-juntas",
+    "rubroId": "seco",
+    "nombre": "Masilla para juntas",
+    "descripcion": "Para tomado de juntas y terminación.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "aislantes-aislante-termico-en-rollo",
+    "rubroId": "aislantes",
+    "nombre": "Aislante térmico en rollo",
+    "descripcion": "Aislación para techos y paredes.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "aislantes-lana-de-vidrio",
+    "rubroId": "aislantes",
+    "nombre": "Lana de vidrio",
+    "descripcion": "Aislación térmica y acústica.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "maderas-madera-nativa",
+    "rubroId": "maderas",
+    "nombre": "Madera nativa",
+    "descripcion": "Tirantes, tablas y machimbres.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "maderas-placa-fenolica",
+    "rubroId": "maderas",
+    "nombre": "Placa fenólica",
+    "descripcion": "Para encofrados y trabajos exteriores.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "maderas-placa-osb",
+    "rubroId": "maderas",
+    "nombre": "Placa OSB",
+    "descripcion": "Para cerramientos, pisos y techos.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "melamina-placa-de-melamina",
+    "rubroId": "melamina",
+    "nombre": "Placa de melamina",
+    "descripcion": "Para muebles y revestimientos.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "melamina-cantos-de-melamina",
+    "rubroId": "melamina",
+    "nombre": "Cantos de melamina",
+    "descripcion": "Cantos para terminación de placas.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "pisos-piso-flotante",
+    "rubroId": "pisos",
+    "nombre": "Piso flotante",
+    "descripcion": "Para interiores.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "pisos-zocalos",
+    "rubroId": "pisos",
+    "nombre": "Zócalos",
+    "descripcion": "Terminación para pisos.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "porcelanatos-porcelanato",
+    "rubroId": "porcelanatos",
+    "nombre": "Porcelanato",
+    "descripcion": "Para pisos y paredes, interior y exterior.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "porcelanatos-ceramica",
+    "rubroId": "porcelanatos",
+    "nombre": "Cerámica",
+    "descripcion": "Para pisos y revestimientos.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "sanitarios-inodoro",
+    "rubroId": "sanitarios",
+    "nombre": "Inodoro",
+    "descripcion": "Línea de inodoros y bidets.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "sanitarios-lavatorio",
+    "rubroId": "sanitarios",
+    "nombre": "Lavatorio",
+    "descripcion": "Lavatorios y accesorios para baño.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "griferias-griferia-de-bano",
+    "rubroId": "griferias",
+    "nombre": "Grifería de baño",
+    "descripcion": "Mezcladoras para lavatorio, ducha y bidet.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "griferias-griferia-de-cocina",
+    "rubroId": "griferias",
+    "nombre": "Grifería de cocina",
+    "descripcion": "Mezcladoras para mesada.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "aberturas-puerta-de-interior",
+    "rubroId": "aberturas",
+    "nombre": "Puerta de interior",
+    "descripcion": "Puertas placa y tablero.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "aberturas-ventana",
+    "rubroId": "aberturas",
+    "nombre": "Ventana",
+    "descripcion": "Ventanas de aluminio y otras líneas.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "plomeria-tanque-de-agua",
+    "rubroId": "plomeria",
+    "nombre": "Tanque de agua",
+    "descripcion": "Tanques para almacenamiento.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "plomeria-termotanque",
+    "rubroId": "plomeria",
+    "nombre": "Termotanque",
+    "descripcion": "Termotanques eléctricos y a gas.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "tromen-calefactor-a-lena",
+    "rubroId": "tromen",
+    "nombre": "Calefactor a leña",
+    "descripcion": "Calefacción de hierro fundido.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "tromen-parrilla-y-horno",
+    "rubroId": "tromen",
+    "nombre": "Parrilla y horno",
+    "descripcion": "Línea gourmet para quincho y jardín.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "corralon-cemento-y-cal",
+    "rubroId": "corralon",
+    "nombre": "Cemento y cal",
+    "descripcion": "Materiales de construcción tradicional.",
+    "destacado": true,
+    "activo": true
+  },
+  {
+    "id": "corralon-ladrillos-y-bloques",
+    "rubroId": "corralon",
+    "nombre": "Ladrillos y bloques",
+    "descripcion": "Para mampostería.",
+    "destacado": true,
+    "activo": true
+  }
+]

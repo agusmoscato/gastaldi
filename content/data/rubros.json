@@ -1,0 +1,130 @@
+[
+  {
+    "id": "molduras",
+    "slug": "molduras-y-terminaciones",
+    "nombre": "Molduras y terminaciones",
+    "descripcion": "Molduras, zócalos y detalles para terminar cada ambiente.",
+    "orden": 1,
+    "activo": true
+  },
+  {
+    "id": "seco",
+    "slug": "construccion-en-seco",
+    "nombre": "Construcción en seco / Drywall",
+    "descripcion": "Perfilería, PVC, placas de yeso y masillas.",
+    "orden": 2,
+    "activo": true
+  },
+  {
+    "id": "hierros",
+    "slug": "hierros-y-mallas",
+    "nombre": "Hierros y mallas",
+    "descripcion": "Barras, mallas y hierros para estructuras y losas.",
+    "orden": 3,
+    "activo": true
+  },
+  {
+    "id": "chapas",
+    "slug": "chapas",
+    "nombre": "Chapas",
+    "descripcion": "Chapas para techos, cerramientos y trabajos a medida.",
+    "orden": 4,
+    "activo": true
+  },
+  {
+    "id": "perfileria",
+    "slug": "perfileria",
+    "nombre": "Perfilería",
+    "descripcion": "Perfiles, tubos y caños estructurales.",
+    "orden": 5,
+    "activo": true
+  },
+  {
+    "id": "porcelanatos",
+    "slug": "porcelanatos-y-ceramicas",
+    "nombre": "Porcelanatos y cerámicas",
+    "descripcion": "Terminaciones para pisos y paredes.",
+    "orden": 6,
+    "activo": true
+  },
+  {
+    "id": "pisos",
+    "slug": "pisos",
+    "nombre": "Pisos",
+    "descripcion": "Pisos para interior y exterior.",
+    "orden": 7,
+    "activo": true
+  },
+  {
+    "id": "aislantes",
+    "slug": "aislantes",
+    "nombre": "Aislantes",
+    "descripcion": "Aislación térmica e hidrófuga para obra.",
+    "orden": 8,
+    "activo": true
+  },
+  {
+    "id": "maderas",
+    "slug": "maderas",
+    "nombre": "Maderas nativas, fenólicos y OSB",
+    "descripcion": "Maderas nativas, placas fenólicas y OSB.",
+    "orden": 9,
+    "activo": true
+  },
+  {
+    "id": "melamina",
+    "slug": "melamina",
+    "nombre": "Melamina",
+    "descripcion": "Placas melamínicas para muebles y revestimientos.",
+    "orden": 10,
+    "activo": true
+  },
+  {
+    "id": "sanitarios",
+    "slug": "sanitarios",
+    "nombre": "Sanitarios",
+    "descripcion": "Inodoros, bidets, lavatorios y accesorios.",
+    "orden": 11,
+    "activo": true
+  },
+  {
+    "id": "griferias",
+    "slug": "griferias",
+    "nombre": "Griferías",
+    "descripcion": "Griferías para baño y cocina.",
+    "orden": 12,
+    "activo": true
+  },
+  {
+    "id": "aberturas",
+    "slug": "aberturas",
+    "nombre": "Aberturas",
+    "descripcion": "Puertas y ventanas para interior y exterior.",
+    "orden": 13,
+    "activo": true
+  },
+  {
+    "id": "plomeria",
+    "slug": "plomeria",
+    "nombre": "Plomería",
+    "descripcion": "Caños, conexiones, tanques y termotanques.",
+    "orden": 14,
+    "activo": true
+  },
+  {
+    "id": "tromen",
+    "slug": "tromen",
+    "nombre": "Tromen",
+    "descripcion": "Calefacción, parrillas y línea gourmet.",
+    "orden": 15,
+    "activo": true
+  },
+  {
+    "id": "corralon",
+    "slug": "corralon-de-materiales",
+    "nombre": "Corralón de materiales",
+    "descripcion": "Materiales de construcción tradicional.",
+    "orden": 16,
+    "activo": true
+  }
+]

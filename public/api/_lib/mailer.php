@@ -11,8 +11,11 @@ const GASTALDI_MAX_BODY = 20000;
 function g_config(): array {
   static $cfg = null;
   if ($cfg !== null) return $cfg;
+  $ptr = __DIR__ . '/private-path.php';   // opcional (lo escribe el deploy): carpeta privada en una ruta no estándar (p. ej. el staging)
+  $ptrDir = is_file($ptr) ? require $ptr : null;
   $candidates = array_filter([
     getenv('GASTALDI_CONFIG') ?: null,
+    is_string($ptrDir) && $ptrDir !== '' ? rtrim($ptrDir, '/\\') . '/config.php' : null,
     dirname(__DIR__, 3) . '/gastaldi-private/config.php',      // hermana de public_html (fuera de la web)
     dirname($_SERVER['DOCUMENT_ROOT'] ?? __DIR__) . '/gastaldi-private/config.php',
     __DIR__ . '/config.php',                                    // plan B: esta carpeta está bloqueada
