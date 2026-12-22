@@ -239,7 +239,7 @@ function g_handle(string $kind, array $spec, callable $subjectFn, string $title)
   if (!g_turnstile_ok($c, is_string($in['cf-turnstile-response'] ?? null) ? $in['cf-turnstile-response'] : null)) g_out(400, ['ok' => false, 'errors' => ['_' => 'No pudimos verificar que sos una persona. Recargá e intentá de nuevo.']]);
 
   $site = require __DIR__ . '/site.php';
-  [$data, $errors] = g_validate($in, $spec, $site['rubros']);
+  [$data, $errors] = g_validate($in, $spec, $kind === 'mayorista' ? ($site['rubrosMayoristas'] ?? $site['rubros']) : $site['rubros']);   // el formulario de Mayoristas tiene su propia lista (la edita el panel)
   if ($errors) g_out(400, ['ok' => false, 'errors' => $errors]);
 
   $links = preg_match_all('~https?://|www\.~i', implode(' ', $data));

@@ -4,7 +4,7 @@ import Script from "next/script";
 import "./globals.css";
 import "./brand.generated.css";
 import { media } from "@/content/media";
-import { OG_IMAGE, abs } from "@/lib/seo";
+import { OG_DEFAULT, abs } from "@/lib/seo";
 import { JsonLd } from "@/components/JsonLd";
 import { siteConfig as s } from "@/content/site.config";
 import { Header } from "@/components/Header";
@@ -20,8 +20,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(s.url),
   title: { default: `${s.nombre} | ${s.lema}`, template: `%s | ${s.nombreCorto}` },
   description: s.descripcion,
-  openGraph: { type: "website", locale: "es_AR", siteName: s.nombre, title: `${s.nombre} | ${s.lema}`, description: s.descripcion, images: [{ url: OG_IMAGE, width: 1200, height: 630 }] },
-  twitter: { card: "summary_large_image", images: [OG_IMAGE] },
+  openGraph: { type: "website", locale: "es_AR", siteName: s.nombre, title: `${s.nombre} | ${s.lema}`, description: s.descripcion, images: [{ url: OG_DEFAULT, width: 1200, height: 630 }] },
+  twitter: { card: "summary_large_image", images: [OG_DEFAULT] },
   icons: { icon: media.favicon ?? "/brand/favicon.svg", apple: media.appleTouch ?? undefined },
   ...(STAGING ? { robots: { index: false, follow: false } } : {}),
   ...(s.searchConsoleVerification && !STAGING ? { verification: { google: s.searchConsoleVerification } } : {}),
@@ -38,7 +38,7 @@ const jsonLd = {
       name: s.nombre,
       url: s.url,
       logo: logoUrl,
-      image: abs(OG_IMAGE),
+      image: abs(OG_DEFAULT),
       description: s.descripcion,
       telephone: s.whatsapp.lineas.map((l) => l.visible),
       address: { "@type": "PostalAddress", streetAddress: s.direccion.calle, addressLocality: s.direccion.localidad, addressRegion: s.direccion.provincia, postalCode: s.direccion.cp, addressCountry: s.direccion.pais },

@@ -1,0 +1,32 @@
+{
+  "portada": {
+    "titulo": "Venta mayorista",
+    "bajada": "Para constructoras, arquitectos y otros corralones."
+  },
+  "beneficios": {
+    "items": [
+      {
+        "titulo": "Precio por volumen",
+        "texto": "Cotizamos según cantidad y rubro."
+      },
+      {
+        "titulo": "Logística",
+        "texto": "Coordinamos la entrega según tu localidad."
+      },
+      {
+        "titulo": "Asesoramiento",
+        "texto": "Te ayudamos a armar el listado de materiales."
+      }
+    ]
+  },
+  "whatsapp": {
+    "texto": "¿Preferís hablar directo? Mandanos tu listado por WhatsApp.",
+    "boton": "Pedir cotización por WhatsApp",
+    "mensaje": "Hola, quiero pedir una cotización mayorista. Rubro: __ · Pedido: __ · Entrega en: __"
+  },
+  "formulario": {
+    "titulo": "Pedí tu cotización",
+    "rubros": null,
+    "extra": []
+  }
+}

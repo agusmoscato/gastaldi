@@ -79,3 +79,20 @@ test("un video que no entra en 3 MB ni con la compresión máxima no corta la pu
   assert.ok(man.videos[`${A}-hero-desktop`], "el otro video sigue");
   assert.ok(!readdirSync(join(out, "v")).some((f) => f.startsWith(N)), "no quedan archivos a medias");
 });
+
+test("punto de foco horizontal: el recorte 9:16 del celular se hace donde marcó el cliente (por defecto al centro) y cambiarlo regenera esa versión", { timeout: 300000 }, async () => {
+  // 1920x1080: franja izquierda roja (0–600 px), centro azul, franja derecha verde (1320–1920 px)
+  const F = "d".repeat(24), f = join(src, `${F}.mp4`);
+  execFileSync(ffmpeg, ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=blue:s=1920x1080:r=24:d=3", "-vf", "drawbox=x=0:y=0:w=600:h=1080:c=red:t=fill,drawbox=x=1320:y=0:w=600:h=1080:c=green:t=fill",
+    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", f]);
+  const mobileColor = async (man) => { const v = man.videos[`${F}-hero-mobile`]; const { data } = await sharp(readFileSync(join(out, "v", v.posterWebp.split("/").pop()))).resize(1, 1).raw().toBuffer({ resolveWithObject: true }); return [...data]; };
+  const entry = (foco) => ({ id: F, kind: "video", ext: "mp4", sha256: sha(f), renders: [{ key: `${F}-hero-desktop`, uso: "hero", variante: "desktop", poster: 1 }, { key: `${F}-hero-mobile`, uso: "hero", variante: "mobile", poster: 1, ...(foco === undefined ? {} : { foco }) }] });
+  let r = run([entry(undefined)]); let [R, G, B] = await mobileColor(r.man);
+  assert.ok(B > 180 && R < 80 && G < 80, `sin foco: al centro (azul) ${[R, G, B]}`);
+  r = run([entry(0)]); [R, G, B] = await mobileColor(r.man);
+  assert.ok(R > 180 && B < 80, `foco 0: la franja izquierda (roja) ${[R, G, B]}`);
+  assert.match(r.log, /1 versiones generadas, 1 reusadas/, "el de escritorio no se toca");
+  r = run([entry(100)]); [R, G, B] = await mobileColor(r.man);
+  assert.ok(G > 100 && R < 80 && B < 80, `foco 100: la franja derecha (verde) ${[R, G, B]}`);
+  assert.equal(r.man.videos[`${F}-hero-mobile`].foco, 100);
+});

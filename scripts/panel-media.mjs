@@ -12,7 +12,8 @@
  *  - Una foto que no se puede convertir NO corta la publicación: queda fuera (el sitio usa la foto anterior) y va al
  *    reporte (--report archivo.json → { ok: [ids], failed: [{ id, error }] }), que el panel usa para marcarla con error.
  *  - VIDEOS (entradas kind:"video"): cada uso pide sus versiones en `renders` ({ key, uso: hero|local, variante: desktop|mobile, poster }).
- *    Si el cliente subió un solo archivo, escritorio (16:9, 1920) y celular (9:16, 1080) salen de ese mismo archivo, recortado al centro.
+ *    Si el cliente subió un solo archivo, escritorio (16:9, 1920) y celular (9:16, 1080) salen de ese mismo archivo: la franja se recorta
+ *    en el punto de foco horizontal que eligió en el panel (`foco`, 0–100; por defecto al centro).
  *    Mismos topes que scripts/media.mjs: portada < 3 MB / 12 s, «El local por dentro» < 5 MB / 20 s (MP4 H.264 + WebM VP9, sin audio).
  *    El póster es el cuadro que eligió el cliente (segundos). Cambiar solo el póster regenera solo el póster, no el video.
  *    Un video que no se puede procesar tampoco corta la publicación (va al reporte, el sitio sigue con el anterior).
@@ -80,6 +81,16 @@ async function process1(m) {
   const top = widths[widths.length - 1];
   return { base: `/media/p/${m.id}`, w: top, h: Math.round((top * meta.height) / meta.width), widths, sha256: m.sha256 };
 }
+/** Recorte exacto w×h tipo «cover», con el punto de foco (x, y en %) como object-position. */
+async function makeCrop(m, w, h, x, y, dest) {
+  if (!SRC || !existsSync(join(SRC, `${m.id}.${m.ext}`))) throw new Error("falta el original");
+  const input = await load(join(SRC, `${m.id}.${m.ext}`), m.ext);
+  if (!input) throw new Error("no se pudo leer la foto");
+  const { data, info } = await sharp(input).rotate().toBuffer({ resolveWithObject: true });
+  const k = Math.max(w / info.width, h / info.height), rw = Math.max(w, Math.round(info.width * k)), rh = Math.max(h, Math.round(info.height * k));
+  await sharp(data).resize(rw, rh).extract({ left: Math.round((rw - w) * x / 100), top: Math.round((rh - h) * y / 100), width: w, height: h })
+    .linear(1.05, -5).modulate({ saturation: 1.05 }).jpeg({ quality: 84, mozjpeg: true }).toFile(dest);   // sin metadatos
+}
 const complete = (e) => e && e.widths.every((w) => existsSync(join(OUT, `${e.base.split("/").pop()}-${w}.avif`)) && existsSync(join(OUT, `${e.base.split("/").pop()}-${w}.webp`)));
 
 /* ---------------------------------- VIDEO ---------------------------------- */
@@ -95,12 +106,14 @@ function probe(file) {
   return { w: swap ? st.height : st.width, h: swap ? st.width : st.height, dur: Number(j.format.duration) || 0 };
 }
 /** Recorte al centro a la proporción de destino (16:9 escritorio, 9:16 celular) y ancho máximo, con medidas pares. */
-const vfOf = (variante) => { const t = TARGET[variante]; return `crop='min(iw,ih*${t.aspect})':'min(ih,iw/(${t.aspect}))',scale='trunc(min(${t.w},iw)/2)*2':-2,format=yuv420p`; };
+/** foco (0–100, solo horizontal): dónde va la franja recortada. 0 = borde izquierdo, 50 = centro (por defecto), 100 = borde derecho. */
+const focoOf = (r) => (Number.isFinite(+r.foco) && r.foco !== null ? Math.max(0, Math.min(100, +r.foco)) : 50);
+const vfOf = (variante, foco = 50) => { const t = TARGET[variante]; return `crop='min(iw,ih*${t.aspect})':'min(ih,iw/(${t.aspect}))':'(iw-ow)*${foco / 100}':'(ih-oh)/2',scale='trunc(min(${t.w},iw)/2)*2':-2,format=yuv420p`; };
 const posterAt = (r, dur, max) => Math.max(0, Math.min(Number.isFinite(+r.poster) ? +r.poster : (dur > 2 ? 1 : 0), Math.min(dur, max) - 0.05));
 const vfile = (name) => join(VOUT, name), vpub = (name) => `/media/p/v/${name}`;
 async function encodeRender(file, r, info) {
   const { bytes: MAX, secs } = LIMITS[r.uso];
-  const common = ["-y", "-i", file, "-t", String(secs), "-an", "-sn", "-dn", "-map_metadata", "-1", "-vf", vfOf(r.variante)];
+  const common = ["-y", "-i", file, "-t", String(secs), "-an", "-sn", "-dn", "-map_metadata", "-1", "-vf", vfOf(r.variante, focoOf(r))];
   const mp4 = vfile(`${r.key}.mp4`), webm = vfile(`${r.key}.webm`);
   let crf = 28;
   for (; crf <= 40; crf += 3) { run(ffmpegPath, [...common, "-c:v", "libx264", "-preset", "veryfast", "-crf", String(crf), "-movflags", "+faststart", mp4]); if (statSync(mp4).size <= MAX) break; }
@@ -138,7 +151,7 @@ for (const m of list) {
       if (!/^[a-f0-9]{24}-(hero|local)-(desktop|mobile)$/.test(r.key) || !LIMITS[r.uso] || !TARGET[r.variante]) { warnings.push(`versión inválida: ${JSON.stringify(r)}`); continue; }
       const old = prev.videos[r.key];
       try {
-        if (old && old.sha256 === m.sha256 && vOk(old)) {
+        if (old && old.sha256 === m.sha256 && (old.foco ?? 50) === focoOf(r) && vOk(old)) {   // otro punto de foco = otro recorte: se vuelve a generar
           const at = posterAt(r, old.secs ?? 0, LIMITS[r.uso].secs);
           next.videos[r.key] = Math.abs((old.posterAt ?? -1) - at) < 0.05 ? old : { ...old, ...(await makePoster(r, at)) };
           vReused++; continue;
@@ -146,7 +159,7 @@ for (const m of list) {
         if (!file || !existsSync(file)) { warnings.push(`falta el original del video ${m.id}: se usa el video anterior`); continue; }
         info ??= probe(file);
         const enc = await encodeRender(file, r, info);
-        next.videos[r.key] = { ...enc, sha256: m.sha256, ...(await makePoster(r, posterAt(r, enc.secs, LIMITS[r.uso].secs))) };
+        next.videos[r.key] = { ...enc, sha256: m.sha256, foco: focoOf(r), ...(await makePoster(r, posterAt(r, enc.secs, LIMITS[r.uso].secs))) };
         vMade++;
       } catch (e) {
         const error = String(e.message || e).split("\n")[0].slice(0, 300);
@@ -160,14 +173,28 @@ for (const m of list) {
   }
   if (!/^[a-f0-9]{24}$/.test(m.id) || !/^(jpg|png|webp|avif|heic)$/.test(m.ext)) { warnings.push(`entrada inválida: ${JSON.stringify(m)}`); continue; }
   const old = prev.images[m.id];
-  if (old && old.sha256 === m.sha256 && complete(old)) { next.images[m.id] = old; reused++; continue; }
-  if (!SRC || !existsSync(join(SRC, `${m.id}.${m.ext}`))) { warnings.push(`falta el original de ${m.id}: se usa la foto anterior`); continue; }
-  try { next.images[m.id] = await process1(m); made++; }
-  catch (e) { const error = String(e.message || e).slice(0, 300); failed.push({ id: m.id, error }); warnings.push(`${m.id}: ${error} (se usa la foto anterior)`); }
+  if (old && old.sha256 === m.sha256 && complete(old)) { next.images[m.id] = { ...old }; reused++; }
+  else if (!SRC || !existsSync(join(SRC, `${m.id}.${m.ext}`))) { warnings.push(`falta el original de ${m.id}: se usa la foto anterior`); continue; }
+  else {
+    try { next.images[m.id] = await process1(m); made++; }
+    catch (e) { const error = String(e.message || e).slice(0, 300); failed.push({ id: m.id, error }); warnings.push(`${m.id}: ${error} (se usa la foto anterior)`); continue; }
+  }
+  // Recortes fijos (imagen para compartir 1200×630) en el punto de foco: JPG, porque WhatsApp y Facebook no siempre leen AVIF/WebP
+  const want = Array.isArray(m.crops) ? m.crops.filter((c) => c && c.w > 0 && c.h > 0 && c.w <= 2400 && c.h <= 2400) : [];
+  const crops = {};
+  for (const c of want) {
+    const x = Math.max(0, Math.min(100, Math.round(+c.x || 0))), y = Math.max(0, Math.min(100, Math.round(+c.y || 0)));
+    const name = `${m.id}-c${c.w}x${c.h}-${x}-${y}.jpg`, key = `${c.w}x${c.h}@${x},${y}`;
+    if (old?.crops?.[key] && old.sha256 === m.sha256 && existsSync(join(OUT, name))) { crops[key] = old.crops[key]; continue; }
+    try { await makeCrop(m, c.w, c.h, x, y, join(OUT, name)); crops[key] = `/media/p/${name}`; }
+    catch (e) { warnings.push(`${m.id}: no se pudo recortar ${c.w}×${c.h} (${String(e.message || e).slice(0, 120)}): se usa la imagen general`); }
+  }
+  if (Object.keys(crops).length) next.images[m.id].crops = crops; else delete next.images[m.id].crops;
 }
 // Variantes que ya no usa nadie (fotos por id; videos y pósters por archivo)
 const keep = new Set(Object.keys(next.images));
-for (const f of readdirSync(OUT)) { if (f === "v") continue; const id = f.split("-")[0]; if (!keep.has(id)) rmSync(join(OUT, f), { force: true }); }
+const keepCrops = new Set(Object.values(next.images).flatMap((e) => Object.values(e.crops ?? {})).map((u) => u.split("/").pop()));
+for (const f of readdirSync(OUT)) { if (f === "v") continue; const id = f.split("-")[0]; if (!keep.has(id) || (/-c\d+x\d+-/.test(f) && !keepCrops.has(f))) rmSync(join(OUT, f), { force: true }); }
 const vkeep = new Set(Object.values(next.videos).flatMap((e) => [e.mp4, e.webm, e.posterAvif, e.posterWebp]).filter(Boolean).map((u) => u.split("/").pop()));
 for (const f of readdirSync(VOUT)) if (!vkeep.has(f)) rmSync(vfile(f), { force: true });
 writeFileSync(MANIFEST, JSON.stringify(next, null, 2) + "\n");

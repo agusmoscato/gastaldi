@@ -1,7 +1,7 @@
 <?php
 /**
  * Importa fotos ya elegidas al panel, por SSH (o local), y las asigna a su rubro o producto. Uso:
- *   php import-media.php /ruta/a/fotos [--dry-run] [--force]
+ *   php import-media.php /ruta/a/fotos [--dry-run] [--force] [--seleccion=/ruta/SELECCION.json]
  * Estructura esperada (la misma que media-raw/fotos del repo):
  *   rubros/<slug-del-rubro>.jpg     (+ opcional rubros/<slug>.alt.txt con la descripción de la foto)
  *   productos/<id-del-producto>.jpg (+ .alt.txt)
@@ -12,6 +12,9 @@
  *   equipo/*.jpg   → Nosotros, el equipo
  * - Los videos NO se importan: la web sigue con los ya procesados (public/media/video-*) hasta que el cliente suba uno desde el panel.
  * - En Inicio y Nosotros solo se completa lo que todavía no tiene fotos propias (con --force se reemplaza).
+ * - Texto alternativo de cada foto, en este orden: <foto>.alt.txt → SELECCION.json (por carpeta y nombre; por defecto el que está
+ *   junto a la carpeta de fotos) → el alt que ya publica la web (content/media.generated.json). Si no hay ninguno queda vacío y la
+ *   foto se marca «Revisar: falta la descripción» en el panel (aviso en el inicio del panel y en la foto).
  * - Cada foto pasa por el mismo proceso que una subida (orientación, máx. 3000 px, sin metadatos).
  * - No se importa dos veces la misma foto (se recuerda su huella). Sin --force no pisa una foto ya cargada en el panel.
  * - Antes de importar en producción: hacer el backup (ver README, «Backup antes de importar»).
@@ -30,6 +33,7 @@ ini_set('memory_limit', '768M');   // fotos originales de hasta ~25 MP (desde el
 $args = array_slice($argv, 1);
 $dry = in_array('--dry-run', $args, true); $force = in_array('--force', $args, true);
 $dir = rtrim((string)(array_values(array_filter($args, fn($a) => !str_starts_with($a, '--')))[0] ?? ''), '/\\');
+$selFile = ''; foreach ($args as $a) if (str_starts_with($a, '--seleccion=')) $selFile = substr($a, 12);
 if ($dir === '' || !is_dir($dir)) { fwrite(STDERR, "Uso: php import-media.php /ruta/a/fotos [--dry-run] [--force]\n"); exit(1); }
 
 $who = ['id' => null, 'email' => 'importación (consola)'];
@@ -47,15 +51,38 @@ function imp_media(string $file, string $alt, string $by): string {
   p_db()->prepare('INSERT OR REPLACE INTO meta (k, v) VALUES (?,?)')->execute(["import:$sha", $m['id']]);
   return $m['id'];
 }
-function imp_alt(string $file, string $def): string { $f = preg_replace('/\.[^.]+$/', '.alt.txt', $file); $a = is_file($f) ? trim((string)file_get_contents($f)) : ''; return mb_substr($a !== '' ? $a : $def, 0, 140); }
+/** Alts de SELECCION.json: [carpeta][nombre] => alt. */
+function imp_seleccion(string $file): array {
+  $j = is_file($file) ? json_decode((string)file_get_contents($file), true) : null; $out = [];
+  if (!is_array($j)) return $out;
+  foreach (['frames', 'fotos'] as $k) foreach ((array)($j[$k] ?? []) as $e) if (is_array($e) && !empty($e['dest']) && !empty($e['name']) && trim((string)($e['alt'] ?? '')) !== '') $out[strtolower((string)$e['dest'])][strtolower((string)$e['name'])] = trim((string)$e['alt']);
+  return $out;
+}
+/** Alts que ya publica la web (npm run media): [carpeta][nombre] => alt. */
+function imp_site_alts(): array {
+  $m = p_seed('media.generated.json') ?? []; $out = [];
+  foreach ((array)($m['fotos'] ?? []) as $g => $list) foreach ((array)$list as $img) if (!empty($img['alt'])) $out[strtolower($g)][strtolower(basename((string)$img['base']))] = (string)$img['alt'];
+  foreach (['rubros', 'productos'] as $g) foreach ((array)($m[$g] ?? []) as $k => $img) if (!empty($img['alt'])) $out[$g][strtolower((string)$k)] = (string)$img['alt'];
+  return $out;
+}
+$SEL = imp_seleccion($selFile !== '' ? $selFile : dirname($dir) . '/SELECCION.json'); $SITE_ALTS = imp_site_alts(); $REVISAR = [];
+/** Texto alternativo de una foto (ver el orden arriba). '' = no hay: queda para revisar. */
+function imp_alt(string $file): string {
+  global $SEL, $SITE_ALTS, $REVISAR;
+  $f = preg_replace('/\.[^.]+$/', '.alt.txt', $file); $a = is_file($f) ? trim((string)file_get_contents($f)) : '';
+  $g = strtolower(basename(dirname($file))); $n = strtolower(pathinfo($file, PATHINFO_FILENAME));
+  if ($a === '') $a = $SEL[$g][$n] ?? '';
+  if ($a === '') $a = $SITE_ALTS[$g][$n] ?? '';
+  if ($a === '') $REVISAR[] = "$g/" . basename($file);
+  return mb_substr($a, 0, 140);
+}
 foreach (['rubros' => 'rubro', 'productos' => 'producto'] as $sub => $kind) {
   foreach (glob("$dir/$sub/*.{jpg,jpeg,JPG,JPEG,png,PNG,webp,WEBP}", GLOB_BRACE) ?: [] as $file) {
     $key = strtolower(pathinfo($file, PATHINFO_FILENAME));
     $row = $kind === 'rubro' ? (p_db()->query('SELECT * FROM rubros WHERE slug=' . p_db()->quote($key))->fetch() ?: null) : cat_producto($key);
     if (!$row) { echo "· $sub/" . basename($file) . ": no hay $kind con ese nombre, se saltea\n"; $n['skip']++; continue; }
     if (!empty($row['media_id']) && !$force) { echo "· $sub/" . basename($file) . ": «{$row['nombre']}» ya tiene foto en el panel (usá --force para reemplazarla)\n"; $n['skip']++; continue; }
-    $altFile = preg_replace('/\.[^.]+$/', '.alt.txt', $file);
-    $alt = is_file($altFile) ? trim((string)file_get_contents($altFile)) : '';
+    $alt = imp_alt($file);
     if ($dry) { echo "✔ (simulado) $sub/" . basename($file) . " → «{$row['nombre']}»" . ($alt !== '' ? " · alt: $alt" : '') . "\n"; $n['ok']++; continue; }
     try {
       $mid = imp_media($file, $alt, $who['email']);
@@ -67,18 +94,18 @@ foreach (['rubros' => 'rubro', 'productos' => 'producto'] as $sub => $kind) {
   }
 }
 /* ---------- Inicio y Nosotros ---------- */
-// [carpeta, clave de contenido, campo, tipo (una|galeria), máximo, alt por defecto (null = foto de fondo, sin alt)]
+// [carpeta, clave de contenido, campo, tipo (una|galeria), máximo, lleva alt (false = foto de fondo)]
 $targets = [
-  ['galeria', 'inicio.galeria', 'fotos', 'galeria', 30, 'Foto del corralón Gastaldi'],
-  ['dron', 'nosotros.fotos', 'aereas', 'galeria', 3, 'Vista aérea de Gastaldi'],
-  ['dron', 'inicio.ventana', 'imagen', 'una', 1, null],
-  ['local', 'nosotros.fotos', 'local', 'una', 1, 'El local de Gastaldi'],
-  ['deposito', 'nosotros.fotos', 'deposito', 'una', 1, 'El depósito de Gastaldi'],
-  ['laser', 'inicio.laser', 'imagen', 'una', 1, 'Chapa decorativa calada'],
-  ['cta', 'inicio.cta', 'imagen', 'una', 1, null],
-  ['equipo', 'nosotros.equipo', 'fotos', 'galeria', 12, 'El equipo de Gastaldi'],
+  ['galeria', 'inicio.galeria', 'fotos', 'galeria', 30, true],
+  ['dron', 'nosotros.fotos', 'aereas', 'galeria', 3, true],
+  ['dron', 'inicio.ventana', 'imagen', 'una', 1, false],
+  ['local', 'nosotros.fotos', 'local', 'una', 1, true],
+  ['deposito', 'nosotros.fotos', 'deposito', 'una', 1, true],
+  ['laser', 'inicio.laser', 'imagen', 'una', 1, true],
+  ['cta', 'inicio.cta', 'imagen', 'una', 1, false],
+  ['equipo', 'nosotros.equipo', 'fotos', 'galeria', 12, true],
 ];
-foreach ($targets as [$sub, $key, $field, $type, $max, $defAlt]) {
+foreach ($targets as [$sub, $key, $field, $type, $max, $withAlt]) {
   $files = glob("$dir/$sub/*.{jpg,jpeg,JPG,JPEG,png,PNG,webp,WEBP}", GLOB_BRACE) ?: [];
   sort($files, SORT_NATURAL | SORT_FLAG_CASE);
   $files = array_slice($files, 0, $max);
@@ -88,7 +115,7 @@ foreach ($targets as [$sub, $key, $field, $type, $max, $defAlt]) {
   if ($dry) { echo "✔ (simulado) $sub (" . count($files) . ") → $key.$field\n"; $n['ok'] += count($files); continue; }
   try {
     $refs = [];
-    foreach ($files as $f) { $alt = $defAlt === null ? '' : imp_alt($f, $defAlt); $id = imp_media($f, $alt, $who['email']); $refs[] = $defAlt === null ? ['media' => $id] : ['media' => $id, 'alt' => $alt]; }
+    foreach ($files as $f) { $alt = $withAlt ? imp_alt($f) : ''; $id = imp_media($f, $alt, $who['email']); $refs[] = $withAlt && $alt !== '' ? ['media' => $id, 'alt' => $alt] : ['media' => $id]; }
     $val[$field] = $type === 'una' ? $refs[0] : $refs;
     p_content_save($key, $val, 'Fotos importadas');
     p_audit('content.save', "$key.$field (fotos importadas)", $who);
@@ -96,5 +123,6 @@ foreach ($targets as [$sub, $key, $field, $type, $max, $defAlt]) {
   } catch (Throwable $e) { echo "✘ $sub → $key.$field: " . $e->getMessage() . "\n"; $n['err']++; }
 }
 
+if ($REVISAR) echo "\n⚠ Sin descripción (quedan marcadas «Revisar» en el panel): " . implode(', ', array_unique($REVISAR)) . "\n";
 echo "\nImportadas: {$n['ok']} · salteadas: {$n['skip']} · con error: {$n['err']}" . ($dry ? ' (simulación: no se cambió nada)' : '') . "\n";
 exit($n['err'] ? 1 : 0);

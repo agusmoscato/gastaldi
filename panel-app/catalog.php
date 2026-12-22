@@ -334,7 +334,8 @@ function cat_badges(array $row, bool $product, bool $hasImg = true): string {
   if (!empty($row['media_id']) && in_array($row['media_id'], cat_failed_ids(), true)) $o .= '<span class="tag tag-err">Foto con error</span>';
   if (!$row['activo']) $o .= '<span class="tag tag-off">Pausado</span>';
   if ($product && $row['destacado']) $o .= '<span class="tag">Destacado</span>';
-  if (!$hasImg) $o .= '<span class="tag tag-soft">Sin foto</span>';   // la foto del rubro o la que ya publica la web también cuentan
+  if (!$hasImg) $o .= '<span class="tag tag-soft">Sin foto</span>';
+  elseif (!empty($row['media_id']) && trim((string)($row['alt'] ?? '')) === '') $o .= '<span class="tag tag-warn">Revisar descripción</span>';   // foto propia sin texto alternativo   // la foto del rubro o la que ya publica la web también cuentan
   return $o;
 }
 function cat_thumb_html(string $src): string {

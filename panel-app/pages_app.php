@@ -33,6 +33,12 @@ function page_inicio(): void {
       foreach ($bad as $b) echo '<li><a href="' . (isset($b['sid']) ? p_url($b['page']) . '#' . h($b['sid']) : p_url($b['kind'], ['id' => $b['id']])) . '">' . h($b['nombre']) . '</a></li>';
       echo '</ul></section>';
     }
+    $rev = function_exists('ps_review_items') ? ps_review_items() : [];
+    if ($rev) {
+      echo '<section class="card warn-card"><h2>Fotos para revisar</h2><p class="muted">Estas fotos no tienen descripción (el texto que leen Google y quienes no ven la imagen). Escribí en pocas palabras qué se ve en cada una.</p><ul class="plain">';
+      foreach (array_slice($rev, 0, 15) as $r) echo '<li><a href="' . $r['href'] . '">' . h($r['nombre']) . '</a></li>';
+      echo '</ul>' . (count($rev) > 15 ? '<p class="muted">Y ' . (count($rev) - 15) . ' más.</p>' : '') . '</section>';
+    }
     echo '<section class="quick" aria-label="Accesos rápidos"><h2>Accesos rápidos</h2><div class="quick-grid">'
        . '<a class="qa" href="' . p_url('producto', ['nuevo' => 1]) . '">' . p_icon('box') . 'Agregar producto</a>'
        . '<a class="qa" href="' . p_url('contacto') . '#horarios">' . p_icon('clock') . 'Cambiar horario</a>'

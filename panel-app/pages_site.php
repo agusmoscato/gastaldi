@@ -10,7 +10,8 @@ defined('G_PANEL') or exit;
 const PS_ICONOS = ['grid' => 'Cuadrícula (rubros)', 'warehouse' => 'Galpón (depósito)', 'chat' => 'Chat (WhatsApp)', 'pin' => 'Ubicación', 'calendar' => 'Calendario (años)',
   'box' => 'Caja (productos)', 'advice' => 'Globo de diálogo (asesoramiento)', 'truck' => 'Camión (entregas)', 'volume' => 'Pila (mayorista)'];
 /** Secciones por archivo del sitio: content key «inicio.portada» → inicio.json → «portada». */
-const PS_KEYS = ['inicio' => ['portada', 'franja', 'ventana', 'laser', 'porque', 'galeria', 'cta'], 'nosotros' => ['historia', 'fotos', 'video', 'local', 'zona', 'equipo']];
+const PS_KEYS = ['inicio' => ['portada', 'franja', 'ventana', 'laser', 'porque', 'galeria', 'cta'], 'nosotros' => ['historia', 'fotos', 'video', 'local', 'zona', 'equipo'],
+  'mayoristas' => ['portada', 'beneficios', 'whatsapp', 'formulario']];
 
 /** Video que hoy publica la web (npm run media), para mostrarlo en el panel mientras no haya uno propio. */
 function ps_site_video(string $uso): array {
@@ -116,7 +117,53 @@ function ps_sections(): array {
         ['name' => 'titulo', 'type' => 'text', 'label' => 'Título', 'max' => 50, 'required' => true],
         ['name' => 'fotos', 'type' => 'gallery', 'label' => 'Fotos', 'max_items' => 12, 'nombre' => 'Nombre (opcional)', 'site' => ed_site_photos('equipo')],
       ]],
+    /* ------------------------------ SEO: imagen para compartir ------------------------------ */
+    'seo-img' => ['page' => 'seo', 'title' => 'Imagen para compartir', 'key' => 'seo.imagenes', 'stack' => true,
+      'intro' => 'La foto que aparece al compartir el link en WhatsApp, Facebook o LinkedIn. Se recorta a 1200 × 630: tocá la foto para elegir qué parte queda. Sin foto propia se usa la imagen general del sitio.',
+      'fields' => ps_og_fields()],
+    /* ------------------------------ Mayoristas ------------------------------ */
+    'm-portada' => ['page' => 'mayoristas', 'title' => 'Encabezado', 'key' => 'mayoristas.portada', 'stack' => true,
+      'intro' => 'El título y la bajada de la página Venta mayorista.',
+      'fields' => [['name' => 'titulo', 'type' => 'text', 'label' => 'Título', 'max' => 40, 'required' => true], ['name' => 'bajada', 'type' => 'textarea', 'rows' => 2, 'label' => 'Bajada', 'max' => 160, 'required' => true]]],
+    'm-beneficios' => ['page' => 'mayoristas', 'title' => 'Beneficios', 'key' => 'mayoristas.beneficios', 'stack' => true,
+      'intro' => 'La lista grande de la izquierda. Cargá solo lo que puedan cumplir.',
+      'fields' => [['name' => 'items', 'type' => 'list', 'label' => 'Beneficios', 'item' => 'beneficio', 'add' => 'Agregar beneficio', 'min_items' => 1, 'max_items' => 6, 'fields' => [
+        ['name' => 'titulo', 'type' => 'text', 'label' => 'Beneficio', 'max' => 30, 'required' => true, 'help' => 'Corto: va en letra muy grande. Ejemplo: Precio por volumen.'],
+        ['name' => 'texto', 'type' => 'textarea', 'rows' => 2, 'label' => 'Detalle', 'max' => 140, 'required' => true],
+      ]]]],
+    'm-whatsapp' => ['page' => 'mayoristas', 'title' => 'Pedido por WhatsApp', 'key' => 'mayoristas.whatsapp', 'stack' => true,
+      'intro' => 'El texto y el botón para mandar el pedido por WhatsApp (abre la línea principal).',
+      'fields' => [
+        ['name' => 'texto', 'type' => 'text', 'label' => 'Texto arriba del botón', 'max' => 90, 'required' => true],
+        ['name' => 'boton', 'type' => 'text', 'label' => 'Texto del botón', 'max' => 36, 'required' => true],
+        ['name' => 'mensaje', 'type' => 'textarea', 'rows' => 2, 'label' => 'Mensaje que ya viene escrito', 'max' => 300, 'required' => true, 'help' => 'Los guiones bajos (__) son espacios para que la persona complete.'],
+      ]],
+    'm-formulario' => ['page' => 'mayoristas', 'title' => 'Formulario de cotización', 'key' => 'mayoristas.formulario', 'stack' => true,
+      'intro' => 'Qué rubros se pueden elegir en el formulario. El formulario solo acepta esas opciones.',
+      'fields' => [
+        ['name' => 'titulo', 'type' => 'text', 'label' => 'Título del formulario', 'max' => 40, 'required' => true],
+        ['name' => 'todos', 'type' => 'toggle', 'label' => 'Mostrar todos los rubros activos (los nuevos se suman solos)'],
+        ['name' => 'rubros', 'type' => 'checks', 'label' => 'O solo estos rubros', 'options' => ps_rubro_options(), 'help' => 'Se usa solo si apagás «Mostrar todos los rubros activos».'],
+        ['name' => 'extra', 'type' => 'list', 'label' => 'Opciones extra', 'item' => 'opción', 'add' => 'Agregar opción', 'max_items' => 6, 'help' => 'Opcional. Por ejemplo «Varios rubros» o «Otro».', 'fields' => [['name' => 'v', 'type' => 'text', 'label' => 'Opción', 'max' => 60, 'required' => true]]],
+      ],
+      'load' => fn(array $v) => ['titulo' => $v['titulo'] ?? '', 'todos' => !is_array($v['rubros'] ?? null), 'rubros' => is_array($v['rubros'] ?? null) ? $v['rubros'] : [], 'extra' => array_map(fn($x) => ['v' => is_array($x) ? ($x['v'] ?? '') : $x], $v['extra'] ?? [])],
+      'validate' => function (array $v, array &$errors): void { if (empty($v['todos']) && !$v['rubros'] && !$v['extra']) $errors['rubros'] = 'Elegí al menos un rubro (o prendé «Mostrar todos los rubros activos»).'; },
+      'store' => fn(array $v) => ['titulo' => $v['titulo'], 'rubros' => !empty($v['todos']) ? null : array_values($v['rubros']), 'extra' => array_values(array_unique(array_map(fn($x) => $x['v'], $v['extra'])))]],
   ];
+}
+/** Un campo de imagen por página, con la vista previa de cómo se ve al compartir (título y descripción del SEO). */
+function ps_og_fields(): array {
+  $seo = p_content_get('seo'); $seo = is_array($seo) ? $seo : []; $out = [];
+  $general = p_seed('media.generated.json')['og'] ?? '/brand/og-default.png';
+  foreach (['inicio' => 'Inicio', 'nosotros' => 'Nosotros', 'productos' => 'Productos', 'mayoristas' => 'Mayoristas', 'contacto' => 'Contacto'] as $k => $label)
+    $out[] = ['name' => $k, 'type' => 'image', 'alt' => false, 'crop' => 'og', 'label' => "Página: $label", 'card' => [$seo[$k]['title'] ?? '', $seo[$k]['description'] ?? ''], 'fallback' => $general, 'fallbackText' => 'Esta es la imagen general que se usa hoy. Subí una para esta página.'];
+  return $out;
+}
+/** Rubros activos para el formulario de Mayoristas (id => nombre). */
+function ps_rubro_options(): array {
+  if (!function_exists('cat_rubros')) return [];
+  $o = []; foreach (cat_rubros() as $r) if ($r['activo']) $o[$r['id']] = $r['nombre'];
+  return $o;
 }
 
 /** Valor inicial: la sección correspondiente de content/data/inicio.json o nosotros.json (copiado en seed/). */
@@ -154,12 +201,14 @@ function ps_video(mixed $v, string $uso, array &$videos): array {
   foreach ($src as $variante => $row) {
     $key = "{$row['id']}-$uso-$variante";
     $videos[$row['id']] ??= ['id' => $row['id'], 'kind' => 'video', 'ext' => $row['ext'], 'sha256' => $row['sha256'], 'renders' => []];
-    $videos[$row['id']]['renders'][] = ['key' => $key, 'uso' => $uso, 'variante' => $variante, 'poster' => $poster[$variante]];
+    $r = ['key' => $key, 'uso' => $uso, 'variante' => $variante, 'poster' => $poster[$variante]];
+    if ($variante === 'mobile' && !$m && isset($v['foco']['desktop'])) $r['foco'] = (float)$v['foco']['desktop'];   // celular recortado del de escritorio, en el punto elegido
+    $videos[$row['id']]['renders'][] = $r;
     $out[$variante] = $key;
   }
   return $out;
 }
-/** @return array{0: array<string,mixed>, 1: array, 2: array} [inicio.json + nosotros.json, fotos usadas, videos usados] */
+/** @return array{0: array<string,mixed>, 1: array, 2: array, 3: array} [inicio/nosotros/mayoristas/og.json, fotos usadas, videos usados, recortes por foto] */
 function ps_export(): array {
   $used = []; $videos = []; $files = [];
   foreach (PS_KEYS as $file => $secs) {
@@ -175,9 +224,18 @@ function ps_export(): array {
     }
     $files["$file.json"] = $o;
   }
-  return [$files, $used, array_values($videos)];
+  // Imagen para compartir de cada página: el build genera el recorte 1200×630 en el punto de foco elegido
+  $og = p_content_get('seo.imagenes'); $og = is_array($og) ? $og : []; $o = []; $crops = [];
+  foreach (['inicio', 'nosotros', 'productos', 'mayoristas', 'contacto'] as $k) {
+    $ref = ps_img($og[$k] ?? null, $used);
+    if ($ref) { unset($ref['alt']); $c = ['w' => 1200, 'h' => 630, 'x' => (float)($ref['foco']['x'] ?? 50), 'y' => (float)($ref['foco']['y'] ?? 50)]; if (!in_array($c, $crops[$ref['media']] ?? [], true)) $crops[$ref['media']][] = $c; }
+    $o[$k] = $ref;
+  }
+  $files['og.json'] = $o;
+  return [$files, $used, array_values($videos), $crops];
 }
 
+function ps_page_label(string $page): string { return ['home' => 'Inicio', 'nosotros' => 'Nosotros', 'mayoristas' => 'Mayoristas', 'seo' => 'SEO', 'lista' => 'Lista de consulta'][$page] ?? $page; }
 /** Secciones de Inicio y Nosotros que usan una foto o un video con error (para avisar en el inicio del panel). */
 function ps_failed_items(): array {
   $bad = array_flip(p_db()->query("SELECT id FROM media WHERE status='convert_failed'")->fetchAll(PDO::FETCH_COLUMN));
@@ -186,10 +244,31 @@ function ps_failed_items(): array {
   foreach (ps_sections() as $sid => $s) {
     $json = json_encode(p_content_get($s['key']));
     preg_match_all('/"([a-f0-9]{24})"/', (string)$json, $mm);
-    if (array_intersect_key($bad, array_flip($mm[1]))) $out[] = ['page' => $s['page'], 'sid' => $sid, 'nombre' => ($s['page'] === 'home' ? 'Inicio' : 'Nosotros') . ': ' . $s['title']];
+    if (array_intersect_key($bad, array_flip($mm[1]))) $out[] = ['page' => $s['page'], 'sid' => $sid, 'nombre' => ps_page_label($s['page']) . ': ' . $s['title']];
+  }
+  return $out;
+}
+
+/** Fotos propias sin texto alternativo (p. ej. importadas sin descripción): se avisan para revisar. */
+function ps_review_items(): array {
+  $out = [];
+  foreach (ps_sections() as $sid => $s) {
+    $v = p_content_get($s['key']); $n = 0;
+    foreach ($s['fields'] as $f) {
+      $x = is_array($v) ? ($v[$f['name']] ?? null) : null;
+      if ($f['type'] === 'image' && ($f['alt'] ?? true) !== false && is_array($x) && !empty($x['media']) && trim((string)($x['alt'] ?? '')) === '') $n++;
+      if ($f['type'] === 'gallery' && is_array($x)) foreach ($x as $it) if (is_array($it) && !empty($it['media']) && trim((string)($it['alt'] ?? '')) === '') $n++;
+    }
+    if ($n) $out[] = ['href' => p_url($s['page']) . '#' . $sid, 'nombre' => ps_page_label($s['page']) . ': ' . $s['title'] . ($n > 1 ? " ($n fotos)" : '')];
+  }
+  if (function_exists('cat_ensure')) {
+    cat_ensure();
+    foreach (p_db()->query("SELECT 'rubro' AS kind, id, nombre FROM rubros WHERE media_id IS NOT NULL AND media_id<>'' AND TRIM(COALESCE(alt,''))='' AND deleted_at IS NULL UNION ALL SELECT 'producto', id, nombre FROM productos WHERE media_id IS NOT NULL AND media_id<>'' AND TRIM(COALESCE(alt,''))='' AND deleted_at IS NULL")->fetchAll() as $r)
+      $out[] = ['href' => p_url($r['kind'], ['id' => $r['id']]), 'nombre' => ($r['kind'] === 'rubro' ? 'Rubro: ' : 'Producto: ') . $r['nombre']];
   }
   return $out;
 }
 
 function page_home(): void { ct_page('home', 'Página de inicio', 'Los textos, fotos y videos de la página principal. Lo que guardes se ve en la web después de publicar.'); }
+function page_mayoristas(): void { ct_page('mayoristas', 'Mayoristas', 'Los textos de Venta mayorista, los beneficios y los rubros del formulario de cotización.'); }
 function page_nosotros(): void { ct_page('nosotros', 'Nosotros', 'La historia, las fotos, el video y el equipo. Lo que guardes se ve en la web después de publicar.'); }

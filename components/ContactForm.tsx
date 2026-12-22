@@ -18,7 +18,8 @@ function F({ kind, name, label, type = "text", required = true, auto, error }: {
   );
 }
 
-export function ContactForm({ kind }: { kind: Kind }) {
+/** `opciones`: rubros que se pueden elegir (Mayoristas tiene su propia lista, editable en el panel). Por defecto, todos los activos. */
+export function ContactForm({ kind, opciones }: { kind: Kind; opciones?: string[] }) {
   const [state, setState] = useState<"idle" | "sending" | "ok" | "error">("idle");
   const [err, setErr] = useState("");
   const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
@@ -80,7 +81,7 @@ export function ContactForm({ kind }: { kind: Kind }) {
         <label htmlFor={`${kind}-rubro`} className="text-sm font-semibold">Rubro{quote ? " de interés *" : " (opcional)"}</label>
         <select id={`${kind}-rubro`} name="rubro" required={quote} aria-invalid={!!fieldErr.rubro} className={`${field} ${fieldErr.rubro ? "shake !border-red-700" : ""}`} defaultValue="">
           <option value="">{quote ? "Elegí un rubro" : "Sin especificar"}</option>
-          {rubros.map((r) => <option key={r.id} value={r.nombre}>{r.nombre}</option>)}
+          {(opciones ?? rubros.map((r) => r.nombre)).map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
         {fieldErr.rubro && <p className="mt-1 text-sm font-semibold text-red-700">{fieldErr.rubro}</p>}
       </div>

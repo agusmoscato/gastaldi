@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { siteConfig as s } from "@/content/site.config";
 import { media } from "@/content/media";
 
-export const OG_IMAGE = media.og ?? "/brand/og-default.png";
+/** Imagen general para compartir (npm run media). Cada página puede tener la suya desde el panel (SEO → Imagen para compartir). */
+export const OG_DEFAULT = media.og ?? "/brand/og-default.png";
 
 /** Metadatos completos por página: title/description únicos, canonical, Open Graph y Twitter con la imagen compartida. */
-export function pageMeta({ title, description, path }: { title: string; description: string; path: string }): Metadata {
+export function pageMeta({ title, description, path, og }: { title: string; description: string; path: string; og?: string }): Metadata {
+  const OG_IMAGE = og ?? OG_DEFAULT;
   return {
     title: { absolute: title },
     description,
@@ -16,14 +18,17 @@ export function pageMeta({ title, description, path }: { title: string; descript
 }
 
 import seo from "@/content/data/seo.json";
+import ogData from "@/content/data/og.json";
+import { panelCrop, type PanelRef } from "@/content/panel-media";
+const og = (k: keyof typeof ogData) => panelCrop(ogData[k] as PanelRef | null, 1200, 630);
 
 /** Título y descripción de cada página: se editan desde el panel (content/data/seo.json). */
 export const PAGES = {
-  inicio: { path: "/", ...seo.inicio },
-  nosotros: { path: "/nosotros/", ...seo.nosotros },
-  productos: { path: "/productos/", ...seo.productos },
-  mayoristas: { path: "/mayoristas/", ...seo.mayoristas },
-  contacto: { path: "/contacto/", ...seo.contacto },
+  inicio: { path: "/", ...seo.inicio, og: og("inicio") },
+  nosotros: { path: "/nosotros/", ...seo.nosotros, og: og("nosotros") },
+  productos: { path: "/productos/", ...seo.productos, og: og("productos") },
+  mayoristas: { path: "/mayoristas/", ...seo.mayoristas, og: og("mayoristas") },
+  contacto: { path: "/contacto/", ...seo.contacto, og: og("contacto") },
 } as const;
 
 export const abs = (path: string) => `${s.url}${path}`;

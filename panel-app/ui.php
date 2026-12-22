@@ -31,7 +31,7 @@ function p_sections(): array {
     ['home',      'Página de inicio',     'building', true,  false],
     ['productos', 'Rubros y productos',   'box',      true,  false],
     ['nosotros',  'Nosotros',             'users',    true,  false],
-    ['mayoristas','Mayoristas',           'truck',    false, false],
+    ['mayoristas','Mayoristas',           'truck',    true,  false],
     ['contacto',  'Contacto y datos',     'phone',    true,  false],
     ['lista',     'Lista de consulta',    'list',     false, false],
     ['seo',       'SEO',                  'search',   true,  false],

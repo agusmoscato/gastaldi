@@ -43,7 +43,9 @@ function pm_image_widget(array $o): void {
      . '<div class="img-stage"' . ($src || $fallback ? '' : ' hidden') . ' data-stage>'
      . '<div class="img-box" data-focus-box tabindex="0" role="slider" aria-label="Punto de foco de la foto: tocá la parte más importante. Con las flechas también se mueve." aria-valuetext="' . h($fx === null ? 'centro' : 'horizontal ' . (int)$fx . '%, vertical ' . (int)$fy . '%') . '">'
      . '<img data-img src="' . h($src ?: $fallback) . '" alt=""><span class="focus-dot" data-dot' . ($src ? '' : ' hidden') . '></span></div>'
-     . '<div class="crops" data-crops' . ($src ? '' : ' hidden') . '><span class="crop-label">Así se recorta</span><div class="crop crop-sq"><img alt="" src="' . h($src) . '"></div><div class="crop crop-wide"><img alt="" src="' . h($src) . '"></div></div>'
+     . (($o['crop'] ?? '') === 'og'
+        ? '<div class="crops crops-og" data-crops' . ($src ? '' : ' hidden') . '><span class="crop-label">Así se ve al compartir el link (recorte 1200 × 630)</span><div class="share-card"><div class="crop crop-og"><img alt="" src="' . h($src) . '"></div><div class="share-txt"><small>egastaldi.com.ar</small><strong>' . h($o['card'][0] ?? '') . '</strong><span>' . h(mb_strimwidth($o['card'][1] ?? '', 0, 110, '…')) . '</span></div></div></div>'
+        : '<div class="crops" data-crops' . ($src ? '' : ' hidden') . '><span class="crop-label">Así se recorta</span><div class="crop crop-sq"><img alt="" src="' . h($src) . '"></div><div class="crop crop-wide"><img alt="" src="' . h($src) . '"></div></div>')
      . '</div>'
      . '<p class="muted img-note" data-note>' . ($src ? 'Tocá la foto para elegir qué parte no se puede cortar.' : h($o['fallbackText'] ?? '')) . '</p>'
      . '<div class="img-actions">'
@@ -53,6 +55,7 @@ function pm_image_widget(array $o): void {
      . '<div class="up" data-up hidden><progress max="100" value="0" data-bar></progress><span class="up-text" data-up-text role="status" aria-live="polite"></span>'
      . '<button type="button" class="btn sm" data-up-retry hidden>Reintentar</button><button type="button" class="btn btn-ghost sm" data-up-cancel>Cancelar</button></div>'
      . ($err ? '<small class="err" role="alert">' . h($err) . '</small>' : '')
+     . ($m && !$err && ($o['alt'] ?? true) !== false && trim($alt) === '' && empty($o['errors'][($o['altPrefix'] ?? '') === '' ? ($o['altName'] ?? 'alt') : $o['altPrefix'] . '[' . ($o['altName'] ?? 'alt') . ']']) ? '<small class="warn" data-revisar>Revisar: falta la descripción de esta foto.</small>' : '')
      . '<input type="hidden" name="' . h($nm) . '" value="' . h($m ? $mid : '') . '" data-media>'
      . '<input type="hidden" name="' . h($nx) . '" value="' . h($fx === null ? '' : (string)$fx) . '" data-fx><input type="hidden" name="' . h($ny) . '" value="' . h($fy === null ? '' : (string)$fy) . '" data-fy>';
   if (($o['alt'] ?? true) !== false) ed_render_field(['name' => $o['altName'] ?? 'alt', 'type' => 'text', 'label' => 'Qué se ve en la foto', 'max' => 140, 'required' => !empty($o['altRequired']), 'help' => $o['altHelp'] ?? 'Para Google y para personas que no ven la imagen. Ejemplo: «Pila de chapas acanaladas en el depósito».'], $alt, $o['errors'] ?? [], $o['altPrefix'] ?? '');
@@ -78,7 +81,7 @@ function ed_render_image(array $f, mixed $val, array $errors, string $name, stri
   else $foco = $v['foco'] ?? null;
   pm_image_widget(['names' => ["{$name}[media]", "{$name}[alt]", "{$name}[fx]", "{$name}[fy]"], 'ids' => $id, 'value' => [$mid, (string)($v['alt'] ?? ''), $foco['x'] ?? null, $foco['y'] ?? null],
     'err' => $errors["{$name}[media]"] ?? null, 'fallback' => $f['fallback'] ?? '', 'fallbackText' => $f['fallbackText'] ?? ($f['fallback'] ?? '' ? 'Esta es la foto que muestra hoy la web. Subí una nueva para reemplazarla.' : 'Todavía no hay foto.'),
-    'legend' => $f['label'], 'help' => $f['help'] ?? null, 'alt' => $f['alt'] ?? true, 'altRequired' => true, 'altName' => 'alt', 'altPrefix' => $name, 'errors' => $errors]);
+    'legend' => $f['label'], 'help' => $f['help'] ?? null, 'alt' => $f['alt'] ?? true, 'crop' => $f['crop'] ?? '', 'card' => $f['card'] ?? [], 'altRequired' => true, 'altName' => 'alt', 'altPrefix' => $name, 'errors' => $errors]);
 }
 
 /* ====================== Galería ====================== */
@@ -137,13 +140,20 @@ function ed_render_gallery_item(array $f, array $it, array $errors, string $name
   ed_render_field(['name' => 'alt', 'type' => 'text', 'label' => 'Qué se ve en la foto', 'max' => 140, 'required' => true, 'no_counter' => true], $it['alt'] ?? '', $errors, $iname);
   if (!empty($f['nombre'])) ed_render_field(['name' => 'nombre', 'type' => 'text', 'label' => $f['nombre'], 'max' => 60, 'no_counter' => true], $it['nombre'] ?? '', $errors, $iname);
   if ($bad) echo '<small class="err" role="alert">' . h(pm_failed_message($m)) . '</small>';
+  elseif ($mid !== '' && trim((string)($it['alt'] ?? '')) === '' && !isset($errors["{$iname}[alt]"])) echo '<small class="warn" data-revisar>Revisar: falta la descripción de esta foto.</small>';
   echo '</div><div class="gbar"><span class="item-n" aria-hidden="true"></span><button type="button" class="ib" data-gal-up aria-label="Mover antes">↑</button><button type="button" class="ib" data-gal-down aria-label="Mover después">↓</button><button type="button" class="ib ib-del" data-gal-remove aria-label="Quitar esta foto">Quitar</button></div></li>';
 }
 
 /* ====================== Video ====================== */
 /** Valor: { desktop: id|null, mobile: id|null, poster: { desktop: s|null, mobile: s|null } }. Sin ninguno = la web sigue con el video actual. */
 function ed_parse_video(array $f, array $raw, array &$errors, string $name): array {
-  $uso = P_VIDEO_USOS[$f['uso']]; $out = ['desktop' => null, 'mobile' => null, 'poster' => ['desktop' => null, 'mobile' => null]];
+  $uso = P_VIDEO_USOS[$f['uso']]; $out = ['desktop' => null, 'mobile' => null, 'poster' => ['desktop' => null, 'mobile' => null], 'foco' => ['desktop' => null]];
+  // punto de foco horizontal del video de escritorio: dónde se recorta la versión de celular si no hay video vertical (0 = izquierda, 100 = derecha)
+  $fx = str_replace(',', '.', trim((string)($raw['f_desktop'] ?? '')));
+  if ($fx !== '' && trim((string)($raw['desktop'] ?? '')) !== '') {
+    if (!is_numeric($fx) || (float)$fx < 0 || (float)$fx > 100) $errors["{$name}[f_desktop]"] = 'El punto de foco del video no es válido. Tocá de nuevo sobre el cuadro.';
+    else $out['foco']['desktop'] = round((float)$fx, 1);
+  }
   foreach (['desktop', 'mobile'] as $v) {
     $id = trim((string)($raw[$v] ?? ''));
     if ($id === '') continue;
@@ -172,6 +182,7 @@ function ed_render_video(array $f, mixed $val, array $errors, string $name, stri
        . '<p class="muted vnote" data-vnote>' . ($m ? 'Video propio. Pausalo en el cuadro que quieras como póster y tocá «Usar este cuadro».' : ($site ? 'Es el video que muestra hoy la web. Si subís uno propio solo en la otra versión, esta se arma de ese, recortando el centro.' : 'Sin video propio: si subís uno en la otra versión, esta se arma de ese, recortando el centro.')) . '</p></div>'
        . '<div class="vposter" data-vposter' . ($m ? '' : ' hidden') . '><button type="button" class="btn btn-ghost sm" data-vframe>Usar este cuadro como póster</button>'
        . '<label for="' . h($pid) . '">Póster: segundo</label><input id="' . h($pid) . '" type="text" inputmode="decimal" class="vsec" name="' . h($name) . '[p_' . $k . ']" value="' . h($poster === null ? '' : str_replace('.', ',', (string)$poster)) . '" placeholder="1" data-vsec aria-describedby="' . h($pid) . '-h"><small class="hint" id="' . h($pid) . '-h">El póster es la imagen que se ve mientras carga el video (y la que queda si no se puede reproducir). Vacío = el segundo 1.</small></div>'
+       . ($k === 'desktop' ? ed_video_focus($name, $v, $errors, $m !== null) : '')
        . '<div class="img-actions"><input type="file" id="' . h($id) . '-' . $k . '" class="sr-only" accept="video/mp4,video/quicktime,.mov,.mp4" data-vfile><label class="btn btn-ghost sm" for="' . h($id) . '-' . $k . '">' . ($m ? 'Cambiar video' : 'Subir video') . '</label>'
        . '<button type="button" class="btn btn-ghost sm" data-vremove' . ($m ? '' : ' hidden') . '>Quitar</button></div>'
        . '<div class="up" data-up hidden><progress max="100" value="0" data-bar></progress><span class="up-text" data-up-text role="status" aria-live="polite"></span>'
@@ -181,6 +192,19 @@ function ed_render_video(array $f, mixed $val, array $errors, string $name, stri
        . '</div>';
   }
   echo '</div></fieldset>';
+}
+
+/** Punto de foco horizontal sobre el cuadro del póster: dónde se recorta la franja vertical para celulares. */
+function ed_video_focus(string $name, array $v, array $errors, bool $has): string {
+  $fx = $v['foco']['desktop'] ?? ($v['f_desktop'] ?? null); $fx = $fx === '' || $fx === null ? null : (float)str_replace(',', '.', (string)$fx);
+  $err = $errors["{$name}[f_desktop]"] ?? null; $val = $fx ?? 50;
+  return '<div class="vfocus" data-vfocus' . ($has ? '' : ' hidden') . '><strong class="vfocus-t">Recorte para celulares</strong>'
+    . '<p class="hint">Si no subís un video vertical, el de celular sale de este, recortando una franja vertical. Tocá sobre el cuadro dónde está lo importante. Por defecto, al centro.</p>'
+    . '<div class="vfocus-box" data-vfocus-box tabindex="0" role="slider" aria-label="Recorte para celulares: con las flechas se mueve a la izquierda o a la derecha" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' . h((string)round($val)) . '" aria-valuetext="' . h($fx === null ? 'al centro' : round($val) . '% desde la izquierda') . '">'
+    . '<canvas data-vfocus-canvas width="320" height="180"></canvas><span class="vfocus-win" data-vfocus-win></span></div>'
+    . '<button type="button" class="btn btn-ghost sm" data-vfocus-reset>Volver al centro</button>'
+    . '<input type="hidden" name="' . h($name) . '[f_desktop]" value="' . h($fx === null ? '' : (string)$fx) . '" data-vfocus-val>'
+    . ($err ? '<small class="err" role="alert">' . h($err) . '</small>' : '') . '</div>';
 }
 
 /* ====================== Texto con formato ====================== */

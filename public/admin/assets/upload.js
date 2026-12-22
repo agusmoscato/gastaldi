@@ -314,7 +314,35 @@
       var video = q(slot, '[data-vid]'), note = q(slot, '[data-vnote]'), poster = q(slot, '[data-vposter]'), sec = q(slot, '[data-vsec]'), media = q(slot, '[data-vmedia]');
       var remove = q(slot, '[data-vremove]'), pickLabel = q(slot, 'label.btn'), box = upBox(slot), siteSrc = video.getAttribute('src'), sitePoster = video.getAttribute('poster');
       var upl = new Uploader(field.getAttribute('data-upload'), field.getAttribute('data-csrf'), box.ui);
-      if (!media.value) { siteSrc = video.getAttribute('src'); }
+      /* Recorte para celulares (solo escritorio): se toca sobre el cuadro dónde está lo importante. */
+      var vf = q(slot, '[data-vfocus]'), fbox = vf && q(vf, '[data-vfocus-box]'), canvas = vf && q(vf, '[data-vfocus-canvas]'), win = vf && q(vf, '[data-vfocus-win]'), fval = vf && q(vf, '[data-vfocus-val]');
+      function winFrac() { var w = video.videoWidth || 16, h = video.videoHeight || 9; return Math.min(1, (h * 9 / 16) / w); }
+      function setFoco(x, store) {
+        if (!vf) return;
+        x = Math.max(0, Math.min(100, Math.round(x))); var wf = winFrac();
+        win.style.width = (wf * 100) + '%'; win.style.left = ((1 - wf) * x) + '%';
+        if (store) fval.value = x;
+        fbox.setAttribute('aria-valuenow', x); fbox.setAttribute('aria-valuetext', fval.value === '' ? 'al centro' : x + '% desde la izquierda');
+      }
+      function drawFrame() {
+        if (!vf || !video.videoWidth) return;
+        canvas.width = 320; canvas.height = Math.round(320 * video.videoHeight / video.videoWidth);
+        try { canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height); } catch (e) {}
+        setFoco(fval.value === '' ? 50 : +fval.value, false);
+      }
+      if (vf) {
+        ['loadeddata', 'seeked', 'pause'].forEach(function (ev) { video.addEventListener(ev, drawFrame); });
+        fbox.addEventListener('click', function (e) {
+          var r = fbox.getBoundingClientRect(), p = (e.clientX - r.left) / r.width, wf = winFrac();
+          var left = Math.max(0, Math.min(1 - wf, p - wf / 2)); setFoco(wf >= 1 ? 50 : left / (1 - wf) * 100, true);
+        });
+        fbox.addEventListener('keydown', function (e) {
+          var d = { ArrowLeft: -5, ArrowRight: 5 }[e.key]; if (!d) return;
+          e.preventDefault(); setFoco((fval.value === '' ? 50 : +fval.value) + d, true);
+        });
+        q(vf, '[data-vfocus-reset]').addEventListener('click', function () { fval.value = ''; setFoco(50, false); });
+        setFoco(fval.value === '' ? 50 : +fval.value, false);
+      }
       video.addEventListener('error', function () { if (media.value) note.textContent = 'Este navegador no puede mostrar el video (pasa con algunos del iPhone). Igual se procesa al publicar: escribí abajo en qué segundo querés el póster.'; }, true);
       video.addEventListener('loadedmetadata', function () {
         if (!media.value) return;
@@ -330,6 +358,7 @@
       sec.addEventListener('change', function () { var s = parseFloat(sec.value.replace(',', '.')); if (!isNaN(s) && video.readyState) { try { video.currentTime = s; } catch (e) {} } });
       remove.addEventListener('click', function () {
         media.value = ''; sec.value = ''; poster.hidden = true; remove.hidden = true; pickLabel.textContent = 'Subir video';
+        if (vf) { vf.hidden = true; fval.value = ''; }
         if (siteSrc) { video.src = siteSrc; if (sitePoster) video.poster = sitePoster; note.textContent = 'Quitaste el video propio: se usa el que muestra hoy la web (o el de la otra versión). Tocá «Guardar» para confirmar.'; }
         else { video.removeAttribute('src'); video.hidden = true; note.textContent = 'Sin video: se usa el otro (o la foto de respaldo). Tocá «Guardar» para confirmar.'; }
       });
@@ -344,6 +373,7 @@
         if (!m) return;
         media.value = m.id; sec.value = ''; video.removeAttribute('poster'); video.hidden = false; video.src = m.url;
         poster.hidden = false; remove.hidden = false; pickLabel.textContent = 'Cambiar video';
+        if (vf) { vf.hidden = false; fval.value = ''; setFoco(50, false); }
         note.textContent = 'Video propio. Pausalo en el cuadro que quieras como póster y tocá «Usar este cuadro».';
       });
     });

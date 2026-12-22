@@ -990,6 +990,12 @@ test("etapa 5 · videos: uno solo sirve para escritorio y celular, el cuadro del
   assert.deepEqual(ex("panel-media.json").find((m) => m.id === id), { id, kind: "video", ext: "mp4", sha256: dbq(`SELECT sha256 FROM media WHERE id='${id}'`), renders: [
     { key: `${id}-hero-desktop`, uso: "hero", variante: "desktop", poster: 1.5 }, { key: `${id}-hero-mobile`, uso: "hero", variante: "mobile", poster: 1.5 }] });
   const page = (await o.req("/admin/?p=home")).text_; assert.match(page, /value="1,5"/); assert.match(page, new RegExp(`\\?p=media&amp;id=${id}`));
+  // punto de foco horizontal para el recorte del celular (solo cuando el celular sale del video de escritorio)
+  r = await section(o, "portada", toForm({ ...p, titulo: "Materiales para tu obra en Giles", video: { desktop: id, mobile: "", p_desktop: "1,5", f_desktop: "120" } }), "home"); assert.ok(r.errs.some((e) => /punto de foco del video/.test(e)));
+  r = await section(o, "portada", toForm({ ...p, titulo: "Materiales para tu obra en Giles", video: { desktop: id, mobile: "", p_desktop: "1,5", f_desktop: "25" } }), "home"); assert.equal(r.status, 303, JSON.stringify(r.errs));
+  const rd = doExport()("panel-media.json").find((m) => m.id === id).renders;
+  assert.equal(rd.find((x) => x.variante === "mobile").foco, 25); assert.equal(rd.find((x) => x.variante === "desktop").foco, undefined);
+  assert.match((await o.req("/admin/?p=home")).text_, /name="video\[f_desktop\]" value="25"/);
   // el mismo archivo en Nosotros: claves «local» (otro tope: 20 s)
   r = await section(o, "n-video", toForm({ activo: true, titulo: "El local por dentro", video: { desktop: "", mobile: id, p_mobile: "18" } }), "nosotros"); assert.equal(r.status, 303, JSON.stringify(r.errs));
   ex = doExport();
@@ -1038,6 +1044,102 @@ test("etapa 5 · build: textos, fotos, video con su póster, galería, historia 
     assert.match(nos, />Marcela y Juan</); assert.doesNotMatch(nos, />Zona de entrega</);
     assert.match(nos, /<p>Un solo local sobre la Ruta 7\.<\/p><p>Con depósito propio\.<\/p>/);
     assert.match(nos, /object-position:30% 60%/);
+  } finally {
+    for (const [f, b] of Object.entries(saved)) { const p = join(DATA_DIR, f); if (b === null) rmSync(p, { force: true }); else writeFileSync(p, b); }
+    if (savedManifest === null) rmSync(manifest, { force: true }); else writeFileSync(manifest, savedManifest);
+    rmSync(join(ROOT, "public/media/p"), { recursive: true, force: true });
+    build();
+  }
+});
+
+test("importación inicial: alts desde .alt.txt, SELECCION.json o los que ya publica la web; sin ninguno queda «Revisar»", async () => {
+  const dir = join(DATA, "imp-fotos"), IDATA = join(DATA, "imp-data"); rmSync(dir, { recursive: true, force: true }); rmSync(IDATA, { recursive: true, force: true });
+  const sel = JSON.parse(readFileSync(join(ROOT, "media-raw/SELECCION.json"), "utf8"));
+  const site = JSON.parse(readFileSync(join(ROOT, "content/media.generated.json"), "utf8"));
+  const eq = sel.fotos.concat(sel.frames).find((e) => e.dest === "equipo");   // solo en SELECCION.json
+  const loc0 = site.fotos.local[0]; const locName = loc0.base.split("/").pop();   // solo en content (lo que publica la web)
+  const mk = (rel, alt) => { const p = join(dir, rel); execFileSync(process.execPath, ["-e", `require("fs").mkdirSync(${JSON.stringify(join(p, ".."))},{recursive:true})`]); return noiseJpeg(320, 240).then((b) => { writeFileSync(p, b); if (alt) writeFileSync(p.replace(/\.jpg$/, ".alt.txt"), alt); }); };
+  await mk("galeria/g01-propia.jpg", "Texto del alt.txt"); await mk("galeria/g02-sin-nada.jpg"); await mk(`equipo/${eq.name}.jpg`); await mk(`local/${locName}.jpg`);
+  const ienv = { ...env, PANEL_DATA: IDATA };
+  const out = execFileSync("php", [join(process.env.GASTALDI_PRIVATE, "app/cli/import-media.php"), dir, `--seleccion=${join(ROOT, "media-raw/SELECCION.json")}`], { env: ienv, encoding: "utf8" });
+  assert.match(out, /Sin descripción \(quedan marcadas «Revisar» en el panel\): galeria\/g02-sin-nada\.jpg\n/);
+  execFileSync("php", [join(process.env.GASTALDI_PRIVATE, "app/cli/export-content.php"), join(IDATA, "ex")], { env: ienv });
+  const ini = JSON.parse(readFileSync(join(IDATA, "ex/inicio.json"), "utf8")), nos = JSON.parse(readFileSync(join(IDATA, "ex/nosotros.json"), "utf8"));
+  assert.equal(ini.galeria.fotos[0].alt, "Texto del alt.txt"); assert.equal(ini.galeria.fotos[1].alt, undefined, "sin alt: no se inventa uno");
+  assert.equal(nos.equipo.fotos[0].alt, eq.alt.slice(0, 140)); assert.equal(nos.fotos.local.alt, loc0.alt.slice(0, 140));
+  assert.doesNotMatch(JSON.stringify([ini, nos]), /Foto del corralón Gastaldi|El equipo de Gastaldi"/, "ya no hay descripciones genéricas");
+});
+
+test("fotos sin descripción: el panel las marca «Revisar» en la foto y avisa en el inicio", async () => {
+  const o = await ownerClient();
+  sql(`UPDATE content SET value=json_set(value, '$.fotos[1].alt', '') WHERE key='inicio.galeria'`);
+  const ini = (await o.req("/admin/?p=inicio")).text_;
+  assert.match(ini, /Fotos para revisar/); assert.match(ini, /Inicio: Galería «Conocé el corralón»/);
+  assert.match((await o.req("/admin/?p=home")).text_, /Revisar: falta la descripción de esta foto/);
+});
+
+/* =============================== Mayoristas e imagen para compartir =============================== */
+test("Mayoristas e imagen para compartir: sin ediciones el export es idéntico a content/data", () => {
+  const ex = doExport();
+  for (const f of ["mayoristas.json", "og.json"]) assert.deepEqual(ex(f), seed(f), f);
+});
+
+test("Mayoristas: textos, beneficios y rubros del formulario (todos, algunos o extra), con validación", async () => {
+  const anon = new C(); assert.match(loc(await anon.req("/admin/?p=mayoristas")), /p=login/);
+  const o = await ownerClient();
+  const page = (await o.req("/admin/?p=mayoristas")).text_;
+  for (const id of ["m-portada", "m-beneficios", "m-whatsapp", "m-formulario"]) assert.match(page, new RegExp(`id="${id}"`), id);
+  assert.match(page, /name="todos" value="1" checked/, "por defecto: todos los rubros activos");
+  let r = await section(o, "m-beneficios", toForm({ items: [{ titulo: "Precio por volumen", texto: "Cotizamos según cantidad y rubro." }, { titulo: "Cuenta corriente", texto: "Para clientes frecuentes, consultá condiciones." }] }), "mayoristas");
+  assert.equal(r.status, 303, JSON.stringify(r.errs));
+  r = await section(o, "m-beneficios", toForm({ items: [{ titulo: "x".repeat(40), texto: "y" }] }), "mayoristas"); assert.ok(r.errs.some((e) => /demasiado largo/.test(e)));
+  r = await section(o, "m-formulario", { titulo: "Pedí tu cotización" }, "mayoristas"); assert.ok(r.errs.some((e) => /Elegí al menos un rubro/.test(e)));
+  r = await section(o, "m-formulario", { titulo: "Pedí tu cotización", "rubros[]": "chapas", "extra[0][v]": "Varios rubros" }, "mayoristas");
+  assert.equal(r.status, 303, JSON.stringify(r.errs));
+  // dos rubros: URLSearchParams no repite claves desde un objeto, así que se manda a mano
+  const c = new C(o.ip); c.jar = o.jar; const g = await c.req("/admin/?p=mayoristas");
+  const body = new URLSearchParams([["_csrf", c.csrf(g.text_)], ["section", "m-formulario"], ["titulo", "Pedí tu cotización"], ["rubros[]", "chapas"], ["rubros[]", "seco"], ["rubros[]", "<script>"], ["extra[0][v]", "Varios rubros"]]);
+  const rr = await fetch(`${BASE}/admin/?p=mayoristas`, { method: "POST", redirect: "manual", body, headers: { cookie: c.cookies(), "x-forwarded-for": c.ip, "content-type": "application/x-www-form-urlencoded" } });
+  assert.equal(rr.status, 303);
+  const f = doExport()("mayoristas.json").formulario;
+  assert.deepEqual({ ...f, rubros: [...f.rubros].sort() }, { titulo: "Pedí tu cotización", rubros: ["chapas", "seco"], extra: ["Varios rubros"] }, "solo ids de rubros existentes");
+  assert.equal(doExport()("mayoristas.json").beneficios.items[1].titulo, "Cuenta corriente");
+});
+
+test("SEO: imagen para compartir por página, con recorte 1200×630 en el punto de foco y vista previa con título y descripción", async () => {
+  const o = await ownerClient();
+  const up = await uploadBuf(o, await noiseJpeg(2000, 1400), "og.jpg"); const id = up.json.media.id; S5.og = id;
+  const r = await section(o, "seo-img", toForm({ inicio: { media: id, fx: "30", fy: "40" } }), "seo"); assert.equal(r.status, 303, JSON.stringify(r.errs));
+  const ex = doExport();
+  assert.deepEqual(ex("og.json").inicio, { media: id, foco: { x: 30, y: 40 } }); assert.equal(ex("og.json").nosotros, null);
+  assert.deepEqual(ex("panel-media.json").find((m) => m.id === id).crops, [{ w: 1200, h: 630, x: 30, y: 40 }]);
+  const page = (await o.req("/admin/?p=seo")).text_;
+  assert.match(page, /Así se ve al compartir el link \(recorte 1200 × 630\)/); assert.match(page, /class="share-card"/);
+  assert.match(page, new RegExp(`<strong>${ex("seo.json").inicio.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/&/g, "&amp;")}</strong>`), "la vista previa usa el título del SEO");
+});
+
+test("build: Mayoristas (beneficios y opciones del formulario, también en el PHP) e imagen para compartir 1200×630 en el HTML", { timeout: 900000 }, async () => {
+  const tmp = join(DATA, "build-data-m"); rmSync(tmp, { recursive: true, force: true });
+  php(join(process.env.GASTALDI_PRIVATE, "app/cli/export-content.php"), tmp);
+  const run = (cmd, args) => execFileSync(cmd, args, { cwd: ROOT, env: process.env, encoding: "utf8", stdio: "pipe", maxBuffer: 256 * 1024 * 1024 });
+  const build = () => { rmSync(join(ROOT, ".next/cache"), { recursive: true, force: true }); run(process.execPath, ["scripts/gen-php-data.mjs"]); run(process.execPath, [join(ROOT, "node_modules/next/dist/bin/next"), "build"]); };
+  const DATA_DIR = join(ROOT, "content/data"); const saved = {};
+  for (const f of readdirSync(tmp)) { const p = join(DATA_DIR, f); saved[f] = existsSync(p) ? readFileSync(p) : null; }
+  const manifest = join(ROOT, "content/media.panel.generated.json"); const savedManifest = existsSync(manifest) ? readFileSync(manifest) : null;
+  try {
+    for (const f of readdirSync(tmp)) writeFileSync(join(DATA_DIR, f), readFileSync(join(tmp, f)));
+    run(process.execPath, ["scripts/panel-media.mjs", "--src", join(UP, "media")]);
+    const crop = join(ROOT, `public/media/p/${S5.og}-c1200x630-30-40.jpg`);
+    assert.ok(existsSync(crop)); const meta = await sharp(readFileSync(crop)).metadata(); assert.equal(meta.width, 1200); assert.equal(meta.height, 630); assert.equal(meta.exif, undefined);
+    build();
+    const idx = readFileSync(join(ROOT, "out/index.html"), "utf8"), nos = readFileSync(join(ROOT, "out/nosotros/index.html"), "utf8"), may = readFileSync(join(ROOT, "out/mayoristas/index.html"), "utf8");
+    assert.match(idx, new RegExp(`<meta property="og:image" content="[^"]*/media/p/${S5.og}-c1200x630-30-40\\.jpg"`)); assert.match(idx, new RegExp(`name="twitter:image" content="[^"]*${S5.og}-c1200x630`));
+    assert.doesNotMatch(nos, new RegExp(S5.og), "Nosotros sigue con la imagen general"); assert.match(nos, /og-image\.jpg/);
+    assert.match(may, />Cuenta corriente</);
+    const opts = [...may.matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]).filter(Boolean);
+    assert.ok(opts.includes("Varios rubros") && opts.includes("Chapas") && opts.length === 3, opts.join(" | "));
+    const sitePhp = readFileSync(join(ROOT, "public/api/_lib/site.php"), "utf8");
+    assert.match(sitePhp, /'rubrosMayoristas' => \[[^\]]*'Chapas'[^\]]*'Varios rubros'\]/); assert.doesNotMatch(sitePhp.split("'rubrosMayoristas'")[1], /'Pisos'/);
   } finally {
     for (const [f, b] of Object.entries(saved)) { const p = join(DATA_DIR, f); if (b === null) rmSync(p, { force: true }); else writeFileSync(p, b); }
     if (savedManifest === null) rmSync(manifest, { force: true }); else writeFileSync(manifest, savedManifest);

@@ -115,9 +115,11 @@ function p_export(): array {
   $site['aviso'] = p_content_get('site.aviso');
   $out = ['site.json' => $site, 'faq.json' => p_content_get('faq'), 'seo.json' => p_content_get('seo')] + (function_exists('cat_export') ? cat_export() : []);
   if (function_exists('ps_export')) {   // Inicio y Nosotros: sus fotos y videos se suman a la lista que procesa el build
-    [$files, $imgs, $videos] = ps_export();
+    [$files, $imgs, $videos, $crops] = ps_export();
     $media = $out['panel-media.json'] ?? []; $have = array_flip(array_column($media, 'id'));
     foreach ($imgs as $m) if (!isset($have[$m['id']])) $media[] = ['id' => $m['id'], 'ext' => $m['ext'], 'w' => (int)$m['w'], 'h' => (int)$m['h'], 'sha256' => $m['sha256'], 'status' => $m['status'], 'processed' => (bool)$m['processed']];
+    foreach ($media as &$e) if (isset($crops[$e['id']])) $e['crops'] = $crops[$e['id']];   // recortes fijos (imagen para compartir 1200×630)
+    unset($e);
     usort($media, fn($a, $b) => strcmp($a['id'], $b['id']));
     $out = $files + $out; $out['panel-media.json'] = array_merge($media, $videos);
   }

@@ -52,6 +52,7 @@ function ed_parse(array $fields, array $post, array &$errors, string $prefix = '
       case 'gallery': $out[$n] = ed_parse_gallery($f, is_array($raw) ? $raw : [], $errors, $name, $label); break;
       case 'video': $out[$n] = ed_parse_video($f, is_array($raw) ? $raw : [], $errors, $name); break;
       case 'richtext': $out[$n] = ed_parse_richtext($f, $raw, $errors, $name, $label); break;
+      case 'checks': $out[$n] = array_values(array_filter(array_keys($f['options']), fn($k) => is_array($raw) && in_array((string)$k, array_map('strval', $raw), true))); break;
       default:
         $v = is_string($raw) ? ed_clean($raw, $f['type'] === 'textarea') : '';
         $max = (int)($f['max'] ?? 200);
@@ -128,6 +129,12 @@ function ed_render_field(array $f, mixed $val, array $errors, string $prefix): v
   } elseif ($type === 'list') { ed_render_list($f, is_array($val) ? $val : [], $errors, $name, $id); }
   elseif ($type === 'schedule') { ed_render_schedule(is_array($val) ? $val : [], $errors, $name); }
   elseif ($type === 'richtext') { ed_render_richtext($f, $val, $name, $id, $aria); }
+  elseif ($type === 'checks') {
+    $sel = array_map('strval', is_array($val) ? $val : []);
+    echo '<fieldset class="checks" id="' . $id . '"' . $aria . '><legend>' . h($f['label']) . '</legend><div class="checks-grid">';
+    foreach ($f['options'] as $ov => $ol) echo '<label class="check"><input type="checkbox" name="' . h($name) . '[]" value="' . h((string)$ov) . '"' . (in_array((string)$ov, $sel, true) ? ' checked' : '') . '><span>' . h($ol) . '</span></label>';
+    echo '</div></fieldset>';
+  }
   else {
     echo '<label for="' . $id . '">' . h($f['label']) . (!empty($f['required']) ? '' : ' <span class="opt">(opcional)</span>') . '</label>';
     $max = (int)($f['max'] ?? 200); $v = is_scalar($val) ? (string)$val : '';
