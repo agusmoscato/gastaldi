@@ -62,7 +62,7 @@ function p_head(string $title): void {
 /** Páginas públicas (login, recuperar): tarjeta centrada. */
 function p_auth_page(string $title, callable $body): void {
   p_head($title);
-  echo '<body class="auth"><main class="auth-card"><img class="auth-logo" src="/brand/logo.svg" alt="Gastaldi Campo y Construcción" width="220" height="66">';
+  echo '<body class="auth">' . (p_is_staging() ? '<div class="staging-note" role="note">Panel de prueba: lo que cambies acá no llega a la web real.</div>' : '') . '<main class="auth-card"><img class="auth-logo" src="/brand/logo.svg" alt="Gastaldi Campo y Construcción" width="220" height="66">';
   echo p_flash_html();
   $body();
   echo '</main><script src="' . P_BASE . 'assets/admin.js?v=' . @filemtime(G_WEB . '/admin/assets/admin.js') . '" defer></script></body></html>';
@@ -73,7 +73,7 @@ function p_app_page(string $title, string $active, callable $body, ?string $lead
   $u = p_user();
   $sections = array_values(array_filter(p_sections(), fn($s) => !$s[4] || p_is_owner($u)));
   p_head($title);
-  echo '<body class="app"><a class="skip" href="#main">Saltar al contenido</a>';
+  echo '<body class="app"><a class="skip" href="#main">Saltar al contenido</a>' . (p_is_staging() ? '<div class="staging-note" role="note">Panel de prueba: lo que cambies acá no llega a la web real.</div>' : '');
   echo '<aside class="side" aria-label="Menú del panel"><a class="side-logo" href="' . p_url() . '"><img src="/brand/logo.svg" alt="Gastaldi" width="150" height="45"></a><nav><ul>';
   foreach ($sections as [$key, $label, $ic, $ready]) {
     $cur = $key === $active ? ' aria-current="page"' : '';

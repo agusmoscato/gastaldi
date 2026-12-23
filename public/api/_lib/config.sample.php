@@ -1,8 +1,9 @@
 <?php
 /**
- * CONFIGURACIÓN PRIVADA. Copiar como config.php y ubicar FUERA de public_html:
+ * CONFIGURACIÓN PRIVADA (referencia). `npm run paquetes` ya genera un config.php completo para cada destino; ver INSTALAR.md.
+ * A mano: copiar como config.php y ubicar FUERA de public_html:
  *
- *   /home/USUARIO/gastaldi-private/config.php      (recomendado: al lado de public_html)
+ *   ~/domains/egastaldi.com.ar/gastaldi-private/config.php   (al lado de public_html)
  *
  * Si el hosting no permite carpetas fuera de public_html, dejarlo en
  *   public_html/api/_lib/config.php   (esa carpeta tiene .htaccess "Deny from all")
@@ -25,6 +26,13 @@ return [
 
   // Cadena larga y aleatoria. Generar con:  php -r "echo bin2hex(random_bytes(32));"
   'hmac_secret' => 'CAMBIAR-POR-UNA-CLAVE-ALEATORIA-DE-64-CARACTERES',
+
+  // Panel: URL pública (los links de los mails salen de acá, nunca del encabezado Host).
+  'panel_url' => 'https://egastaldi.com.ar/admin/',
+  // «Avisar a Moscode»: quién recibe el resumen de cambios para publicar. Vacío = los usuarios con rol Soporte Moscode.
+  'aviso_to' => '',
+  // Publicación automática (Action «Publicar»): vacío = apagada. Mismo valor que el secret PANEL_HMAC_SECRET_PROD/_STG (32+ caracteres).
+  'publish_hmac_secret' => '',
 
   'confirmation_enabled' => true,                // mail de "recibimos tu consulta" al usuario
   'whatsapp' => [                                // para el mail de confirmación

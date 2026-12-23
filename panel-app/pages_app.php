@@ -12,6 +12,7 @@ function p_action_label(string $a): string {
     'producto.create' => 'Creó el producto', 'producto.save' => 'Editó el producto', 'producto.pause' => 'Pausó el producto', 'producto.activate' => 'Activó el producto', 'producto.trash' => 'Mandó a la papelera el producto', 'producto.restore' => 'Recuperó el producto', 'producto.purge' => 'Borró para siempre el producto', 'producto.order' => 'Ordenó los productos de', 'producto.restore_version' => 'Restauró una versión del producto',
     'media.upload' => 'Subió', 'media.reject' => 'Se rechazó un archivo:', 'media.convert_failed' => 'No se pudo convertir una foto al publicar:',
     'content.save' => 'Guardó cambios en', 'content.restore' => 'Restauró una versión de', 'user.create' => 'Agregó un usuario', 'user.create_cli' => 'Se creó un usuario (por consola)', 'user.reset_cli' => 'Se reseteó una contraseña (por consola)', 'user.delete' => 'Eliminó un usuario', 'user.invite_resend' => 'Reenvió una invitación',
+    'publish.notify' => 'Avisó a Moscode que hay cambios para publicar:', 'publish.package' => 'Descargó el paquete para publicar', 'publish.done' => 'Publicación:', 'install.user' => 'Instaló el panel y creó el primer usuario:',
   ];
   return $m[$a] ?? $a;
 }
@@ -20,13 +21,7 @@ function page_inicio(): void {
   $u = p_user();
   $recent = p_db()->query("SELECT * FROM audit_log WHERE action NOT LIKE 'auth.%' ORDER BY id DESC LIMIT 8")->fetchAll();
   p_app_page('Inicio', 'inicio', function () use ($u, $recent) {
-    $pend = p_content_pending(); $names = [];
-    foreach (ct_sections() as $sec) if (in_array($sec['key'], $pend, true)) $names[] = $sec['title'];
-    if (in_array('catalogo', $pend, true)) $names[] = 'Rubros y productos';
-    echo '<section class="card status"><h2>Estado de la web</h2>';
-    if ($pend) echo '<p class="big">Tenés ' . count($pend) . ' ' . (count($pend) === 1 ? 'sección editada' : 'secciones editadas') . ' sin publicar.</p><p class="muted">' . h(implode(' · ', $names)) . '</p><p><button class="btn" type="button" disabled>Publicar cambios</button> <small class="muted">La publicación se habilita en una próxima etapa.</small></p>';
-    else echo '<p class="big">No hay cambios pendientes.</p><p class="muted">Cuando edites algo vas a ver acá si se está publicando, cuándo fue la última vez y si hubo algún error.</p>';
-    echo '</section>';
+    pub_status_card($u);
     $bad = array_merge(function_exists('cat_failed_items') ? cat_failed_items() : [], function_exists('ps_failed_items') ? ps_failed_items() : []);
     if ($bad) {
       echo '<section class="card alert-card" role="alert"><h2>Hay ' . count($bad) . ' ' . (count($bad) === 1 ? 'foto que no se pudo' : 'fotos o videos que no se pudieron') . ' publicar</h2><p class="muted">En la web sigue la foto anterior. Volvé a subirlas (desde el iPhone con «Elegir foto», o guardadas como JPG).</p><ul class="plain">';

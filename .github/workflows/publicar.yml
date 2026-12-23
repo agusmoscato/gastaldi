@@ -1,0 +1,111 @@
+# Publicación automática: baja del panel lo guardado (paquete firmado), procesa fotos y videos, arma el sitio y lo sube por SSH.
+#
+# APAGADA. Mientras tanto se publica a mano (README → «Publicar a mano»; el panel muestra «Avisar a Moscode»).
+# Para encenderla:
+#   1. Cargar los secrets (Settings → Secrets and variables → Actions):
+#        DEPLOY_SSH_KEY, DEPLOY_SSH_KNOWN_HOSTS,
+#        PROD_SSH_HOST, PROD_SSH_PORT, PROD_SSH_USER, PROD_REMOTE_PATH, PROD_PRIVATE_PATH,
+#        STG_SSH_HOST,  STG_SSH_PORT,  STG_SSH_USER,  STG_REMOTE_PATH,  STG_PRIVATE_PATH,
+#        PANEL_BASE_URL_PROD, PANEL_BASE_URL_STG       (https://egastaldi.com.ar/admin/ y https://gastaldi.moscode.com.ar/admin/)
+#        PANEL_HMAC_SECRET_PROD, PANEL_HMAC_SECRET_STG (el mismo valor que 'publish_hmac_secret' en el config.php de cada servidor)
+#      REMOTE_PATH  = ~/domains/<dominio>/public_html     PRIVATE_PATH = ~/domains/<dominio>/gastaldi-private   (rutas absolutas)
+#   2. Crear la variable PUBLICACION_AUTOMATICA = true (misma pantalla, pestaña Variables).
+#   3. Probar primero con staging: Actions → Publicar → Run workflow → staging.
+# Sin probar todavía contra Hostinger: la primera corrida hacerla mirando el log.
+#
+# El botón «Publicar» del panel (que dispararía repository_dispatch con PANEL_DISPATCH_TOKEN) todavía no existe.
+name: Publicar
+
+on:
+  workflow_dispatch:
+    inputs:
+      destino:
+        description: Dónde publicar
+        type: choice
+        options: [staging, produccion]
+        default: staging
+  repository_dispatch:
+    types: [publicar-staging, publicar-produccion]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar-${{ inputs.destino || github.event.action }}
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    if: vars.PUBLICACION_AUTOMATICA == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      DESTINO: ${{ inputs.destino || (github.event.action == 'publicar-produccion' && 'produccion' || 'staging') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Instalar libheif (HEIC del iPhone)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libheif-examples libheif-plugin-libde265
+
+      - name: Datos del destino
+        run: |
+          if [ "$DESTINO" = produccion ]; then P=PROD; else P=STG; fi
+          echo "P=$P" >> "$GITHUB_ENV"
+      - name: Bajar el paquete del panel (firmado, ventana de 5 minutos)
+        env:
+          PANEL_URL: ${{ env.P == 'PROD' && secrets.PANEL_BASE_URL_PROD || secrets.PANEL_BASE_URL_STG }}
+          SECRET: ${{ env.P == 'PROD' && secrets.PANEL_HMAC_SECRET_PROD || secrets.PANEL_HMAC_SECRET_STG }}
+        run: |
+          set -euo pipefail
+          TS=$(date +%s)
+          FIRMA=$(printf '%s\npaquete' "$TS" | openssl dgst -sha256 -hmac "$SECRET" -r | cut -d' ' -f1)
+          curl -fsS -X POST -H "X-Gastaldi-Ts: $TS" -H "X-Gastaldi-Firma: $FIRMA" -D headers.txt -o paquete.zip "${PANEL_URL%/}/?p=api-paquete"
+          PAQ=$(grep -i '^x-gastaldi-paquete:' headers.txt | tr -dc '0-9')
+          test -n "$PAQ"
+          echo "PAQUETE=$PAQ" >> "$GITHUB_ENV"
+          mkdir -p /tmp/paq && unzip -q -o paquete.zip -d /tmp/paq
+          cat /tmp/paq/paquete.json
+      - name: Aplicar el contenido y procesar fotos y videos
+        run: |
+          cp /tmp/paq/content/data/*.json content/data/
+          mkdir -p /tmp/paq/originales
+          node scripts/panel-media.mjs --src /tmp/paq/originales --report /tmp/reporte.json
+      - name: Armar el sitio
+        run: npm run paquetes:${DESTINO}
+
+      - name: Subir por SSH (sitio con cambio atómico de carpeta; del panel solo app/)
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+          HOST: ${{ env.P == 'PROD' && secrets.PROD_SSH_HOST || secrets.STG_SSH_HOST }}
+          PORT: ${{ env.P == 'PROD' && secrets.PROD_SSH_PORT || secrets.STG_SSH_PORT }}
+          USER: ${{ env.P == 'PROD' && secrets.PROD_SSH_USER || secrets.STG_SSH_USER }}
+          REMOTE: ${{ env.P == 'PROD' && secrets.PROD_REMOTE_PATH || secrets.STG_REMOTE_PATH }}
+          PRIVATE: ${{ env.P == 'PROD' && secrets.PROD_PRIVATE_PATH || secrets.STG_PRIVATE_PATH }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          SSH="ssh -i $HOME/.ssh/deploy -p $PORT -o BatchMode=yes"
+          case "$PRIVATE/" in "$REMOTE/"*) echo "La carpeta privada no puede estar dentro de public_html"; exit 1;; esac
+          # 1) sitio nuevo al lado, conservando lo que no genera el build (validación del SSL, puntero a la carpeta privada)
+          $SSH "$USER@$HOST" "rm -rf '$REMOTE.nuevo' && cp -a '$REMOTE' '$REMOTE.nuevo'"
+          rsync -az --delete --exclude '/.well-known/' --exclude '/api/_lib/private-path.php' -e "$SSH" "paquetes/$DESTINO/public_html/" "$USER@$HOST:$REMOTE.nuevo/"
+          # 2) código del panel (nunca config.php ni data/)
+          rsync -az --delete -e "$SSH" "paquetes/$DESTINO/gastaldi-private/app/" "$USER@$HOST:$PRIVATE/app/"
+          # 3) cambio de carpeta: lo viejo queda en .anterior para volver atrás a mano
+          $SSH "$USER@$HOST" "rm -rf '$REMOTE.anterior' && mv '$REMOTE' '$REMOTE.anterior' && mv '$REMOTE.nuevo' '$REMOTE'"
+      - name: Avisar al panel que quedó publicado
+        env:
+          PANEL_URL: ${{ env.P == 'PROD' && secrets.PANEL_BASE_URL_PROD || secrets.PANEL_BASE_URL_STG }}
+          SECRET: ${{ env.P == 'PROD' && secrets.PANEL_HMAC_SECRET_PROD || secrets.PANEL_HMAC_SECRET_STG }}
+        run: |
+          set -euo pipefail
+          TS=$(date +%s)
+          FIRMA=$(printf '%s\npublicado' "$TS" | openssl dgst -sha256 -hmac "$SECRET" -r | cut -d' ' -f1)
+          curl -fsS -X POST -H "X-Gastaldi-Ts: $TS" -H "X-Gastaldi-Firma: $FIRMA" --data-urlencode "paquete=$PAQUETE" --data-urlencode "reporte@/tmp/reporte.json" "${PANEL_URL%/}/?p=api-publicado"

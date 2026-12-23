@@ -44,6 +44,8 @@ function p_url(string $page = '', array $q = []): string {
   $q = $page !== '' ? ['p' => $page] + $q : $q;
   return P_BASE . ($q ? '?' . http_build_query($q) : '');
 }
+/** Build de prueba (npm run paquetes → staging): marcador junto al mailer. El panel lo muestra y lo aclara en los mails. */
+function p_is_staging(): bool { return is_file(G_WEB . '/api/_lib/staging.flag'); }
 function p_ip(): string { return g_client_ip(p_cfg()); }
 function p_hash(string $v): string { return hash_hmac('sha256', strtolower($v), (string)(p_cfg()['hmac_secret'] ?? '')); }
 
@@ -392,6 +394,7 @@ function p_set_password(int $userId, string $pw): void {
 function p_mail(string $to, string $subject, string $text): bool {
   $body = preg_replace('~(https?://[^\s<]+)~', '<a href="$1">$1</a>', nl2br(h($text)));   // links clickeables (ya escapados)
   $html = '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">' . $body . '</div>';
+  if (p_is_staging()) $subject = '[PRUEBA] ' . $subject;
   return g_send(p_cfg(), $to, $subject, $text, $html);
 }
 

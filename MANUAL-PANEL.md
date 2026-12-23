@@ -4,7 +4,7 @@ Con el panel cambiás lo que se ve en la web sin depender de nadie: productos, f
 
 Funciona igual en el celular y en la computadora. En el celular el menú está abajo; en la computadora, a la izquierda.
 
-**Lo más importante:** guardar no es lo mismo que publicar. Cuando guardás algo, el panel te avisa «Falta publicar para que se vea en la web». Los cambios pasan a la web recién cuando publicás (ver el último paso).
+**Lo más importante:** guardar no es lo mismo que publicar. Cuando guardás algo, el panel te avisa «Falta publicar para que se vea en la web». Los cambios pasan a la web cuando le avisás a Moscode y los publica (ver el último paso).
 
 ---
 
@@ -155,26 +155,26 @@ Es una franja arriba de toda la web, por ejemplo «Cerramos por vacaciones del 2
 
 ---
 
-## 7. Publicar
+## 7. Publicar: avisar a Moscode
 
-<!-- PENDIENTE (etapa 6): completar con las capturas del botón Publicar y del estado «publicando / publicado» cuando el panel esté instalado en Hostinger. -->
+Todo lo que guardás queda en el panel. Así podés hacer varios cambios con tranquilidad. Cuando termines, le avisás a Moscode y Moscode los pasa a la web.
 
-Todo lo que guardás queda en el panel hasta que lo publicás. Así podés hacer varios cambios con tranquilidad y mandarlos todos juntos a la web.
+1. Entrá a **Inicio**. En **Estado de la web** vas a ver qué secciones tienen cambios sin publicar.
+2. Tocá **Avisar a Moscode**. Le llega un mail con la lista de lo que cambiaste.
 
-> **Este paso se habilita cuando instalemos el panel en el hosting.** Cuando esté listo, vamos a completar esta parte con las capturas.
+   <img src="docs/manual/13-avisar-a-moscode.png" alt="Estado de la web: dos secciones editadas sin publicar y el botón Avisar a Moscode" width="320">
 
-Cómo va a funcionar:
+3. Listo. El panel te muestra cuándo avisaste. Los cambios se ven en la web cuando Moscode los publique.
 
-1. Hacé y guardá todos los cambios que quieras.
-2. En **Inicio**, en **Estado de la web**, vas a ver cuántos cambios faltan publicar.
-3. Tocá **Publicar**. La web se actualiza en unos minutos, y ahí mismo vas a ver cuándo terminó o si hubo algún problema.
-4. Si algo no quedó como querías, desde **Historial** se puede volver a una versión anterior.
+   <img src="docs/manual/14-aviso-enviado.png" alt="Le avisaste a Moscode: los cambios se ven en la web cuando los publique" width="320">
+
+Si después hacés otro cambio, vuelve a aparecer el botón para avisar de nuevo. Cuando Moscode publica, Inicio vuelve a decir «No hay cambios pendientes».
 
 ---
 
 ## ¿Algo no funciona?
 
-- **«Falta publicar para que se vea en la web»:** no es un error. Quiere decir que el cambio se guardó y todavía no lo publicaste.
-- **Un cambio no aparece en la web después de publicar:** recargá la página. En el celular, cerrá la pestaña y volvé a abrirla.
+- **«Falta publicar para que se vea en la web»:** no es un error. Quiere decir que el cambio se guardó y todavía no está en la web. Cuando termines, tocá **Avisar a Moscode** en Inicio.
+- **Un cambio no aparece en la web:** fijate en Inicio si sigue pendiente (falta avisar a Moscode, o Moscode todavía no lo publicó). Si ya se publicó, recargá la página; en el celular, cerrá la pestaña y volvé a abrirla.
 - **No podés entrar:** usá «Olvidé mi contraseña». Si tampoco te llega el mail, revisá la carpeta de spam.
 - Para cualquier otra cosa, escribinos.

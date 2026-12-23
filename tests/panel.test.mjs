@@ -1170,3 +1170,169 @@ test("etapa 7 · Lista de consulta en el panel: prender/apagar y textos del mens
   assert.equal((await section(o, "l-mensaje", seed("lista.json").mensaje, "lista")).status, 303);
   assert.deepEqual(doExport()("lista.json"), seed("lista.json"));
 });
+
+/* =============================== Publicación manual (sin deploy automático) =============================== */
+const zipList = (f) => JSON.parse(php("-r", `$z=new ZipArchive;$z->open(${JSON.stringify(f.replace(/\\/g, "/"))});$o=[];for($i=0;$i<$z->numFiles;$i++)$o[]=$z->getNameIndex($i);echo json_encode($o);`));
+const zipRead = (f, entry) => php("-r", `$z=new ZipArchive;$z->open(${JSON.stringify(f.replace(/\\/g, "/"))});echo $z->getFromName(${JSON.stringify(entry)});`);
+const statusCard = (t) => t.split('class="card status"')[1].split("</section>")[0];
+let PUB;   // usuario de soporte para estas pruebas (ya cambió la contraseña)
+async function moscodeClient() {
+  if (!PUB) {
+    const pw = tmpPass(php(CLI, "publica@moscode.test", "Soporte", "moscode")); const c = new C();
+    assert.match(loc(await c.login("publica@moscode.test", pw)), /p=cuenta/);
+    assert.equal((await c.post("cuenta", { current: pw, password: "clave-de-soporte-para-publicar", password2: "clave-de-soporte-para-publicar" })).status, 303);
+    PUB = "clave-de-soporte-para-publicar";
+  }
+  const c = new C(); assert.equal((await c.login("publica@moscode.test", PUB)).status, 303); return c;
+}
+
+test("publicación · «Avisar a Moscode» reemplaza a Publicar: lista lo pendiente, manda el resumen y no repite el mail", async () => {
+  const o = await ownerClient();
+  let card = statusCard((await o.req("/admin/")).text_);
+  assert.match(card, /secciones editadas sin publicar/); assert.match(card, /<li>Rubros y productos<\/li>/); assert.match(card, />Avisar a Moscode</);
+  assert.doesNotMatch(card, /Publicar cambios|disabled/, "ya no está el botón Publicar deshabilitado");
+  assert.equal((await o.req("/admin/?p=avisar", { method: "POST", form: { _csrf: "x" } })).status, 403, "sin CSRF no avisa");
+  const before = decodeMails().length;
+  assert.equal((await o.post("avisar", {}, { from: "inicio" })).status, 303);
+  const sent = decodeMails().slice(before);
+  assert.equal(sent.length, 1); assert.match(sent[0], /^avisos@moscode\.test /); assert.match(sent[0], /avisa que hay cambios guardados/);
+  assert.match(sent[0], /Secciones pendientes:\n- /); assert.match(sent[0], /- Rubros y productos/); assert.match(sent[0], /Cambios desde la última publicación|Cambios:\n- /, "con el detalle del historial"); assert.match(sent[0], /: (Guardó cambios en|Creó el producto|Editó el producto)/);
+  assert.doesNotMatch(mails().split("=====").at(-1), /\[PRUEBA\]/, "producción: sin la marca de prueba");
+  card = statusCard((await o.req("/admin/")).text_);
+  assert.match(card, /Le avisaste a Moscode el/); assert.doesNotMatch(card, />Avisar a Moscode</);
+  await o.post("avisar", {}, { from: "inicio" });
+  assert.equal(decodeMails().length, before + 1, "sin cambios nuevos no se vuelve a mandar enseguida");
+  // un cambio nuevo después del aviso: vuelve a ofrecer avisar
+  await new Promise((s) => setTimeout(s, 1100));   // las horas se guardan en segundos
+  assert.equal((await section(o, "aviso", { texto: "Cerrado por inventario el 2 de enero", desde: "2027-01-02", hasta: "2027-01-02" })).status, 303);
+  card = statusCard((await o.req("/admin/")).text_);
+  assert.match(card, /Hiciste cambios después del último aviso/); assert.match(card, />Avisar a Moscode</);
+  assert.match((await o.req("/admin/?p=historial")).text_, /Avisó a Moscode que hay cambios para publicar/);
+});
+
+test("publicación · paquete y «Ya lo publiqué»: solo Moscode; queda publicado lo que había al bajarlo", async () => {
+  const o = await ownerClient();
+  assert.doesNotMatch((await o.req("/admin/")).text_, /Publicación manual/, "el dueño no ve la tarjeta de Moscode");
+  assert.equal((await o.req("/admin/?p=paquete")).status, 403);
+  assert.equal((await o.post("publicado", { export_at: "1" }, { from: "inicio" })).status, 403);
+  const m = await moscodeClient();
+  assert.match((await m.req("/admin/")).text_, /Publicación manual/);
+  const r = await m.req("/admin/?p=paquete");
+  assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "application/zip"); assert.match(r.headers.get("content-disposition"), /attachment; filename="gastaldi-\d{8}-\d{6}\.zip"/);
+  const f = join(DATA, "paquete.zip");
+  const g = await fetch(BASE + "/admin/?p=paquete", { headers: { cookie: m.cookies(), "x-forwarded-for": m.ip } }); writeFileSync(f, Buffer.from(await g.arrayBuffer()));
+  const names = zipList(f);
+  for (const n of ["content/data/site.json", "content/data/productos.json", "content/data/panel-media.json", "paquete.json"]) assert.ok(names.includes(n), n);
+  const ex = doExport();
+  assert.deepEqual(JSON.parse(zipRead(f, "content/data/site.json")), ex("site.json"), "el paquete trae lo mismo que el export");
+  const media = JSON.parse(zipRead(f, "content/data/panel-media.json")), orig = names.filter((n) => n.startsWith("originales/"));
+  assert.ok(orig.length >= 1, "trae originales"); for (const o2 of orig) assert.ok(media.some((x) => o2 === `originales/${x.id}.${x.ext}`), o2);
+  const info = JSON.parse(zipRead(f, "paquete.json")); assert.equal(info.con_medios, true); assert.equal(info.prueba, false); assert.ok(info.pendientes.length >= 1);
+  const t = (await m.req("/admin/?p=paquete&solo=textos")); assert.equal(t.status, 200);
+  let page = (await m.req("/admin/")).text_;
+  const exportAt = page.match(/name="export_at" value="(\d+)"/)[1];
+  assert.equal((await m.post("publicado", { export_at: String(Number(exportAt) - 5) }, { from: "inicio" })).status, 303);
+  assert.match(await flashOf(m, "inicio"), /no es el último que se descargó/);
+  assert.equal((await m.post("publicado", { export_at: exportAt }, { from: "inicio" })).status, 303);
+  page = (await m.req("/admin/")).text_;
+  assert.match(statusCard(page), /No hay cambios pendientes/); assert.match(statusCard(page), /Última publicación:/);
+  // lo que se edita después del paquete queda pendiente
+  await new Promise((s) => setTimeout(s, 1100));
+  assert.equal((await section(o, "aviso", { texto: "Cerrado por balance el 3 de enero", desde: "2027-01-03", hasta: "2027-01-03" })).status, 303);
+  assert.match(statusCard((await o.req("/admin/")).text_), /1 sección editada sin publicar/);
+});
+
+test("publicación · API firmada para la Action (HMAC, 5 minutos): sin firma o vencida no entrega nada", async () => {
+  const SECRET = "secreto-de-publicacion-de-prueba-0123456789abcdef";
+  const { createHmac } = await import("node:crypto");
+  const sign = (accion, ts = Math.floor(Date.now() / 1000)) => ({ "x-gastaldi-ts": String(ts), "x-gastaldi-firma": createHmac("sha256", SECRET).update(`${ts}\n${accion}`).digest("hex") });
+  const c = new C();
+  assert.equal((await c.req("/admin/?p=api-paquete", { method: "POST" })).status, 403);
+  assert.equal((await c.req("/admin/?p=api-paquete", { method: "POST", headers: sign("paquete", Math.floor(Date.now() / 1000) - 400) })).status, 403, "vencida");
+  assert.equal((await c.req("/admin/?p=api-paquete", { method: "POST", headers: sign("publicado") })).status, 403, "firma de otra acción");
+  assert.equal((await c.req("/admin/?p=api-paquete", { headers: sign("paquete") })).status, 405);
+  const ok = await fetch(BASE + "/admin/?p=api-paquete", { method: "POST", headers: { ...sign("paquete"), "x-forwarded-for": newIp() } });
+  assert.equal(ok.status, 200); assert.equal(ok.headers.get("content-type"), "application/zip");
+  const ts = ok.headers.get("x-gastaldi-paquete"); assert.match(ts, /^\d+$/); await ok.arrayBuffer();
+  const pub = await new C().req("/admin/?p=api-publicado", { method: "POST", headers: sign("publicado"), form: { paquete: ts, reporte: JSON.stringify({ ok: [], failed: [] }) } });
+  assert.equal(pub.status, 200, pub.text_); assert.equal(JSON.parse(pub.text_).published_at, Number(ts));
+  const bad = new C();
+  for (let i = 0; i < 5; i++) await bad.req("/admin/?p=api-publicado", { method: "POST" });
+  assert.equal((await bad.req("/admin/?p=api-publicado", { method: "POST", headers: sign("publicado"), form: { paquete: ts } })).status, 429, "5 firmas malas bloquean la IP");
+  assert.match((await (await ownerClient()).req("/admin/?p=historial")).text_, /publicación automática/);
+});
+
+test("backup diario por Cron: base comprimida y consistente, originales semanales, guarda las últimas 14", () => {
+  const BK = join(DATA, "backups"), BACKUP = join(process.env.GASTALDI_PRIVATE, "app/cli/backup.php");
+  rmSync(BK, { recursive: true, force: true });
+  const genv = { ...env, GASTALDI_WEB: process.env.GASTALDI_WEB };
+  assert.equal(execFileSync("php", [BACKUP], { env: genv, encoding: "utf8" }), "", "sin --ver no escribe nada (el Cron no manda mails)");
+  let files = readdirSync(BK);
+  const db = files.find((f) => /^panel-\d{8}-\d{6}\.sqlite\.gz$/.test(f)); assert.ok(db, files.join());
+  assert.ok(files.some((f) => /^uploads-\d{8}-\d{6}\.zip$/.test(f)), "primer backup: también los originales");
+  const plain = join(DATA, "restaurada.sqlite"); writeFileSync(plain, require_gunzip(join(BK, db)));
+  assert.match(php("-r", `$d=new PDO('sqlite:${plain.replace(/\\/g, "/")}');echo $d->query('SELECT COUNT(*) FROM users')->fetchColumn(),' ',$d->query('PRAGMA integrity_check')->fetchColumn();`), /^\d+ ok$/);
+  for (let i = 1; i <= 15; i++) writeFileSync(join(BK, `panel-2026010${String(i).padStart(2, "0")}-000000.sqlite.gz`.replace("2026010", "202601")), "viejo");
+  execFileSync("php", [BACKUP], { env: genv });
+  files = readdirSync(BK);
+  assert.equal(files.filter((f) => f.endsWith(".sqlite.gz")).length, 14); assert.ok(!files.includes("panel-20260101-000000.sqlite.gz"), "se borra el más viejo");
+  assert.equal(files.filter((f) => f.endsWith(".zip")).length, 1, "los originales no se repiten en el mismo día");
+});
+function require_gunzip(f) { return execFileSync(process.execPath, ["-e", `process.stdout.write(require("zlib").gunzipSync(require("fs").readFileSync(${JSON.stringify(f)})))`], { maxBuffer: 1 << 28 }); }
+
+test("instalador web de un solo uso: con la clave crea el primer usuario, se borra solo y después no existe más", { timeout: 60000 }, async () => {
+  const { spawn } = await import("node:child_process"); const { cpSync, mkdirSync } = await import("node:fs");
+  const I = join(DATA, "inst"), PRIV = join(I, "priv"), IDATA = join(I, "data"), PORT = 3293, IB = `http://127.0.0.1:${PORT}`;
+  rmSync(I, { recursive: true, force: true }); mkdirSync(IDATA, { recursive: true });
+  cpSync(join(ROOT, "panel-app"), join(PRIV, "app"), { recursive: true }); cpSync(join(ROOT, "content/data"), join(PRIV, "app/seed"), { recursive: true }); cpSync(join(ROOT, "content/media.generated.json"), join(PRIV, "app/seed/media.generated.json"));
+  const cfg = join(I, "config.php");
+  writeFileSync(cfg, `<?php $c = require ${JSON.stringify(join(ROOT, "tests/config.panel.php").replace(/\\/g, "/"))}; $c['data_dir'] = ${JSON.stringify(IDATA.replace(/\\/g, "/"))}; $c['mail_file'] = $c['data_dir'] . '/mails.log'; $c['panel_url'] = '${IB}/admin/'; return $c;`);
+  const ienv = { ...process.env, GASTALDI_CONFIG: cfg, GASTALDI_PRIVATE: PRIV, GASTALDI_WEB: join(ROOT, "out"), PANEL_DATA: IDATA };
+  const KEY = "ABCD-EFGH-JKMN-PQRS";
+  assert.match(execFileSync("php", [join(PRIV, "app/cli/init-db.php")], { env: { ...ienv, INSTALL_KEY: KEY }, encoding: "utf8" }), /base lista: \d+ rubros, \d+ productos, instalador habilitado/);
+  assert.throws(() => execFileSync("php", [join(PRIV, "app/cli/init-db.php")], { env: ienv, stdio: "pipe" }), "no pisa una base existente");
+  const srv = spawn("php", ["-S", `127.0.0.1:${PORT}`, "-t", join(ROOT, "out"), join(ROOT, "tests/router.php")], { env: ienv, stdio: "ignore" });
+  try {
+    await new Promise((s) => setTimeout(s, 1000));
+    const ireq = (c, path, opt = {}) => { return fetch(IB + path, { method: opt.method ?? "GET", redirect: "manual", body: opt.form ? new URLSearchParams(opt.form) : undefined, headers: { cookie: c.cookies(), "x-forwarded-for": c.ip, ...(opt.form ? { "content-type": "application/x-www-form-urlencoded" } : {}) } }).then(async (r) => { for (const sc of r.headers.getSetCookie()) { const [kv] = sc.split(";"); const i = kv.indexOf("="); c.jar[kv.slice(0, i)] = kv.slice(i + 1); } r.text_ = await r.text(); return r; }); };
+    const c = new C();
+    let r = await ireq(c, "/admin/");
+    assert.equal(r.status, 200); assert.match(r.text_, /Instalar el panel/); assert.doesNotMatch(r.text_, /class="bad"/, "todo fuera de la carpeta del sitio");
+    assert.equal((await ireq(c, "/admin/?p=login")).status, 200, "cualquier página lleva al instalador mientras no hay usuarios");
+    const form = (clave, extra = {}) => ({ _csrf: c.csrf(r.text_), clave, email: "agus@moscode.test", name: "Agustín", role: "moscode", password: "frase larga para instalar", password2: "frase larga para instalar", ...extra });
+    await ireq(c, "/admin/?p=instalar", { method: "POST", form: form("MAL0-MAL0-MAL0-MAL0") });
+    r = await ireq(c, "/admin/?p=instalar"); assert.match(r.text_, /clave de instalación no es correcta/);
+    await ireq(c, "/admin/?p=instalar", { method: "POST", form: form(KEY, { password2: "otra cosa distinta" }) });
+    r = await ireq(c, "/admin/?p=instalar"); assert.match(r.text_, /no coinciden/);
+    assert.equal(existsSync(join(PRIV, "app/instalar.php")), true, "sigue hasta crear el usuario");
+    r = await ireq(c, "/admin/?p=instalar", { method: "POST", form: form(KEY) });
+    assert.equal(r.status, 303);
+    assert.equal(existsSync(join(PRIV, "app/instalar.php")), false, "instalar.php se borró"); assert.equal(existsSync(join(IDATA, "instalar.json")), false, "la clave se borró");
+    r = await ireq(c, "/admin/"); assert.equal(r.status, 200); assert.match(r.text_, /Panel instalado/); assert.match(r.text_, /Soporte Moscode/);
+    assert.equal((await ireq(new C(), "/admin/?p=instalar")).status, 303, "sin sesión: al login");
+    assert.equal((await ireq(c, "/admin/?p=instalar")).status, 404);
+    // si una actualización vuelve a subir app/instalar.php: con usuarios ya creados responde 404 y se borra
+    cpSync(join(ROOT, "panel-app/instalar.php"), join(PRIV, "app/instalar.php"));
+    assert.equal((await ireq(new C(), "/admin/?p=instalar")).status, 404); assert.equal(existsSync(join(PRIV, "app/instalar.php")), false);
+  } finally { srv.kill(); }
+});
+
+test("instalador: 5 claves equivocadas bloquean la IP 15 minutos, aunque la sexta sea la correcta", { timeout: 60000 }, async () => {
+  const { spawn } = await import("node:child_process"); const { cpSync, mkdirSync } = await import("node:fs");
+  const I = join(DATA, "inst2"), PRIV = join(I, "priv"), IDATA = join(I, "data"), PORT = 3294, IB = `http://127.0.0.1:${PORT}`;
+  rmSync(I, { recursive: true, force: true }); mkdirSync(IDATA, { recursive: true });
+  cpSync(join(ROOT, "panel-app"), join(PRIV, "app"), { recursive: true }); cpSync(join(ROOT, "content/data"), join(PRIV, "app/seed"), { recursive: true }); cpSync(join(ROOT, "content/media.generated.json"), join(PRIV, "app/seed/media.generated.json"));
+  const cfg = join(I, "config.php");
+  writeFileSync(cfg, `<?php $c = require ${JSON.stringify(join(ROOT, "tests/config.panel.php").replace(/\\/g, "/"))}; $c['data_dir'] = ${JSON.stringify(IDATA.replace(/\\/g, "/"))}; return $c;`);
+  const ienv = { ...process.env, GASTALDI_CONFIG: cfg, GASTALDI_PRIVATE: PRIV, GASTALDI_WEB: join(ROOT, "out"), PANEL_DATA: IDATA };
+  execFileSync("php", [join(PRIV, "app/cli/init-db.php")], { env: { ...ienv, INSTALL_KEY: "WXYZ-WXYZ-WXYZ-WXYZ" } });
+  const srv = spawn("php", ["-S", `127.0.0.1:${PORT}`, "-t", join(ROOT, "out"), join(ROOT, "tests/router.php")], { env: ienv, stdio: "ignore" });
+  try {
+    await new Promise((s) => setTimeout(s, 1000));
+    const c = new C();
+    const go = async (path, form) => { const r = await fetch(IB + path, { method: form ? "POST" : "GET", redirect: "manual", body: form ? new URLSearchParams(form) : undefined, headers: { cookie: c.cookies(), "x-forwarded-for": c.ip, ...(form ? { "content-type": "application/x-www-form-urlencoded" } : {}) } }); for (const sc of r.headers.getSetCookie()) { const [kv] = sc.split(";"); const i = kv.indexOf("="); c.jar[kv.slice(0, i)] = kv.slice(i + 1); } r.text_ = await r.text(); return r; };
+    let r = await go("/admin/?p=instalar");
+    for (let i = 0; i < 6; i++) { await go("/admin/?p=instalar", { _csrf: c.csrf(r.text_), clave: i < 5 ? `MAL${i}-MAL0-MAL0-MAL0` : "WXYZ-WXYZ-WXYZ-WXYZ", email: "a@moscode.test", role: "moscode", password: "frase larga para instalar", password2: "frase larga para instalar" }); r = await go("/admin/?p=instalar"); }
+    assert.match(r.text_, /Demasiados intentos/); assert.equal(existsSync(join(PRIV, "app/instalar.php")), true, "no se instaló");
+  } finally { srv.kill(); }
+});

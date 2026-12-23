@@ -14,16 +14,22 @@ require __DIR__ . '/pages_app.php';
 require __DIR__ . '/pages_content.php';
 require __DIR__ . '/catalog.php';
 require __DIR__ . '/pages_site.php';
+require __DIR__ . '/publicar.php';
 
 if (empty(p_cfg()['hmac_secret'])) { http_response_code(500); p_render_error('Falta la configuración', 'El panel no encuentra gastaldi-private/config.php. Avisá a Moscode.'); }
 if (!in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET', 'HEAD', 'POST'], true)) { http_response_code(405); header('Allow: GET, POST'); exit; }
 
+$page = (string)($_GET['p'] ?? '');
+// API firmada para la Action de publicación (apagada sin publish_hmac_secret): sin sesión ni plantilla.
+if ($page === 'api-paquete' || $page === 'api-publicado') pub_api($page);
+
 p_headers();
 p_session_start();
 
-$page = (string)($_GET['p'] ?? '');
+// Instalador de un solo uso (app/instalar.php): solo existe hasta que se crea el primer usuario; después se borra solo.
+if (is_file(__DIR__ . '/instalar.php') && ($page === 'instalar' || !p_db()->query('SELECT 1 FROM users LIMIT 1')->fetchColumn())) { require __DIR__ . '/instalar.php'; page_instalar(); exit; }
 $public = ['login', 'forgot', 'reset'];
-$private = ['inicio', 'cuenta', 'usuarios', 'historial', 'pronto', 'contacto', 'seo', 'productos', 'producto', 'rubro', 'home', 'nosotros', 'mayoristas', 'lista'];
+$private = ['inicio', 'cuenta', 'usuarios', 'historial', 'pronto', 'contacto', 'seo', 'productos', 'producto', 'rubro', 'home', 'nosotros', 'mayoristas', 'lista', 'avisar', 'paquete', 'publicado'];
 
 if ($page === 'logout') page_logout();
 if (in_array($page, $public, true)) { ('page_' . $page)(); exit; }

@@ -239,3 +239,15 @@ small.warn{display:block;color:#7a4b00;font-weight:600;font-size:.85rem;margin:.
 .check{display:flex;gap:.5rem;align-items:center;min-height:40px;font-weight:500}
 .check input{width:20px;height:20px;min-height:0;accent-color:var(--brand)}
 .wa-prev{white-space:pre-wrap;word-break:break-word;margin:0;padding:.8rem 1rem;border-radius:10px;background:#e7f6e9;border:1px solid #cfe9d3;font:inherit;font-size:.9rem;line-height:1.5}
+
+/* Publicación manual: «Avisar a Moscode», tarjeta de Moscode, modo prueba e instalador */
+.staging-note{background:#fde68a;color:#3b2a00;text-align:center;font-weight:700;font-size:.9rem;padding:.45rem 1rem;position:relative;z-index:30}
+.app .staging-note{margin-left:var(--side)}@media (max-width:900px){.app .staging-note{margin-left:0}}
+.pend{margin:.4rem 0 .75rem;padding-left:1.2rem}.pend li{margin:.1rem 0}
+.ok-note{background:var(--ok-bg);color:var(--brand-dark);border:1px solid #b9dcc5;border-radius:10px;padding:.7rem .9rem;margin:.5rem 0}
+.inline-form{margin:.6rem 0 0}.actions{display:flex;flex-wrap:wrap;gap:.6rem}
+.h3{font-size:1rem;margin:1.25rem 0 .5rem}
+.checks{list-style:none;margin:0 0 1rem;padding:0;display:grid;gap:.45rem}
+.checks li{border:1px solid var(--line);border-radius:10px;padding:.5rem .7rem;font-size:.9rem}
+.checks li.ok strong{color:var(--brand-dark)}.checks li.bad{border-color:#e6b8b4;background:var(--err-bg)}.checks li.bad strong{color:var(--err)}
+.checks code{display:block;font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}

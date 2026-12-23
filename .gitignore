@@ -8,6 +8,7 @@ media-raw/**
 !media-raw/**/
 !media-raw/**/.gitkeep
 
+paquetes/
 public_html.zip
 public_html-staging.zip
 public_html-staging
