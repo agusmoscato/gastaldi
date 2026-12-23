@@ -1034,7 +1034,7 @@ test("etapa 5 · build: textos, fotos, video con su póster, galería, historia 
     assert.equal(man.videos[`${S5.video}-hero-mobile`].h, 360, "celular desde el video horizontal: recorte 9:16 al centro"); assert.equal(man.videos[`${S5.video}-hero-mobile`].w, 202);
     build();
     const idx = readFileSync(join(ROOT, "out/index.html"), "utf8");
-    assert.match(idx, />Materiales<\/span>/); assert.doesNotMatch(idx, /Todo para el campo y la construcción<\/h1>/);
+    assert.match(idx, />Materiales para tu obra en Giles<\/h1>/); assert.doesNotMatch(idx, /Todo para el campo y la construcción<\/h1>/);
     assert.match(idx, new RegExp(`/media/p/v/${S5.video}-hero-desktop-p15\\.webp`), "póster del cuadro elegido en el HTML (LCP)");
     assert.match(idx, new RegExp(`/media/p/${S5.fotos[2]}-640\\.avif`)); assert.match(idx, /alt="Depósito de chapas"/);
     assert.match(idx, /Desde 1970/); assert.match(idx, /lg:grid-cols-5/);

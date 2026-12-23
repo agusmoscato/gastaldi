@@ -48,7 +48,7 @@ export function Hero() {
       <div className="absolute inset-0 -z-10 hidden bg-[radial-gradient(ellipse_75%_92%_at_15%_84%,rgb(17_17_17/0.85),rgb(17_17_17/0.45)_55%,transparent_80%)] md:block" />
       <div className={`hero-copy ${wrap} flex min-h-[calc(100svh-8.5rem)] flex-col justify-end pb-7 pt-16 md:min-h-[calc(100svh-5rem)] md:pb-20 md:pt-24`}>
         <p className="hero-in mb-3 inline-flex items-center gap-2 text-[13px] font-semibold tracking-wide text-arena [text-shadow:0_1px_10px_rgb(0_0_0/.7)] md:mb-5 md:text-sm" style={{ "--d": "50ms" } as React.CSSProperties}><PinIcon className="size-4 shrink-0 md:size-5" />{p.ubicacion}</p>
-        <h1 className="display max-w-6xl text-[clamp(1.5rem,8.2vw,2.3rem)] sm:text-6xl lg:text-8xl">{p.titulo.split(" ").map((w, i) => (<span key={i}><span className="w" style={{ "--i": i } as React.CSSProperties}>{w}</span>{" "}</span>))}</h1>
+        <h1 className="display hero-title max-w-6xl text-[clamp(1.5rem,8.2vw,2.3rem)] sm:text-6xl lg:text-8xl">{p.titulo}</h1>
         <p className="hero-in mt-4 max-w-xl text-base text-white/85 md:mt-6 md:text-xl" style={{ "--d": "650ms" } as React.CSSProperties}>{p.subtitulo}</p>
         <div className="hero-in mt-5 flex flex-col gap-2.5 sm:flex-row md:mt-8 md:gap-3" style={{ "--d": "800ms" } as React.CSSProperties}>
           <WhatsAppButton origen="hero" className="btn btn-wa !min-h-12 text-base md:!min-h-14 md:text-lg">{p.botonWhatsapp}</WhatsAppButton>
@@ -109,7 +109,7 @@ export function LaserBlock() {
   return (
     <section id="corte-laser" className="on-dark hatch bg-brand-ink py-20 text-white md:py-28">
       <JsonLd data={{ "@context": "https://schema.org", "@type": "Service", serviceType: "Corte láser de chapa", name: "Corte láser de chapa a medida", description: "Corte láser de chapa laminada de todos los espesores, hasta 12 mm, según el diseño del cliente y con material propio.", provider: { "@id": `${s.url}/#negocio` }, areaServed: s.areaServed, url: abs("/productos/#corte-laser") }} />
-      <div className={`${wrap} grid grid-cols-1 gap-10 lg:grid-cols-[1.2fr_1fr] lg:items-center`}>
+      <div className={`${wrap} grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-center`}>
         <div>
           <p className="mb-3 text-sm font-bold tracking-widest text-arena">SERVICIO DESTACADO</p>
           <h2 data-fx="title" className="display text-[1.85rem] min-[400px]:text-4xl md:text-6xl">{l.titulo}</h2>

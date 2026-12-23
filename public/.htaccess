@@ -97,6 +97,10 @@ ErrorDocument 403 /404.html
   <If "%{REQUEST_URI} =~ m#^/_next/static/#">
     Header set Cache-Control "public, max-age=31536000, immutable"
   </If>
+  # Fuentes con la versión en el nombre (archivo-latin-v1.woff2): si cambia el archivo, cambia el nombre.
+  <If "%{REQUEST_URI} =~ m#^/fonts/#">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
   <If "%{REQUEST_URI} =~ m#^/media/#">
     Header set Cache-Control "public, max-age=2592000"
   </If>

@@ -19,7 +19,7 @@ export default function Mayoristas() {
           <p className="mt-4 max-w-2xl text-lg text-white/75">{m.portada.bajada}</p>
         </div>
       </section>
-      <section className="mx-auto grid grid-cols-1 max-w-7xl gap-12 px-4 py-16 md:px-8 lg:grid-cols-[1fr_1.2fr] lg:py-24">
+      <section className="mx-auto grid grid-cols-1 max-w-7xl gap-12 px-4 py-16 md:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:py-24">
         <div className="lg:sticky lg:top-28 lg:self-start">
           <ul className="border-t-4 border-carbon">
             {m.beneficios.map((b, i) => (<li key={i} className="border-b border-carbon/20 py-6 md:py-8"><Reveal><h2 className="display text-[1.85rem] min-[400px]:text-4xl md:text-6xl">{b.titulo}</h2><p className="mt-2 text-lg text-muted">{b.texto}</p></Reveal></li>))}

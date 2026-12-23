@@ -320,6 +320,34 @@ T(`[chromium] Inicio en el celular con el aviso visible: CLS 0 (también el head
   assert.deepEqual(problems, []);
   await ctx.close();
 });
+/* ------------------------------ Fuente de los títulos ------------------------------ */
+T(`[${BR}] la fuente de los títulos (Archivo) va precargada en el HTML, con swap y respaldo ajustado`, async () => {
+  const html = await (await fetch(BASE + "/productos/")).text();
+  assert.match(html, /<link rel="preload" href="\/fonts\/archivo-latin-v1\.woff2" as="font" crossorigin="" type="font\/woff2"/);
+  const css = (await Promise.all([...html.matchAll(/href="(\/_next\/static\/css\/[^"]+\.css)"/g)].map(async ([, u]) => (await fetch(BASE + u)).text()))).join("");
+  assert.match(css, /font-family:Archivo;[^}]*font-display:swap;src:url\(\/fonts\/archivo-latin-v1\.woff2\)/);
+  assert.match(css, /font-family:Archivo Respaldo;[^}]*size-adjust:/);
+  assert.equal((await fetch(BASE + "/fonts/archivo-latin-v1.woff2")).status, 200);
+});
+// Archivo llega tarde (red lenta): los títulos se ven primero con el respaldo medido y al cambiar no se mueve nada.
+for (const [vista, opts] of [["celular", { w: 412, h: 823, touch: true, mobile: true }], ["escritorio", { w: 1350, h: 940 }]]) {
+  T(`[chromium] Archivo llega 1,5 s tarde (${vista}): termina en Archivo y CLS 0 en Inicio, Productos, Nosotros, Contacto y Mayoristas`, chromium_only, async () => {
+    for (const path of ["/", "/productos/", "/nosotros/", "/contacto/", "/mayoristas/"]) {
+      const { ctx, page, problems } = await open(null, { ...opts, clock: "2026-12-28T10:00:00-03:00", noMaps: true });
+      let pedida = 0;
+      await page.route("**/fonts/archivo-latin-v1.woff2", async (r) => { pedida++; await new Promise((s) => setTimeout(s, 1500)); r.continue(); });
+      await medirCls(page);
+      await page.goto(BASE + path, { waitUntil: "domcontentloaded" });   // "load" espera a la precarga
+      const antes = await page.evaluate(() => document.fonts.check('800 40px "Archivo"'));
+      await page.waitForFunction(() => document.fonts.check('800 40px "Archivo"'), null, { timeout: 8000 }); await page.waitForTimeout(500);
+      assert.equal(antes, false, `${path}: la fuente todavía no había llegado al cargar`);
+      assert.equal(pedida, 1, `${path}: se pide una sola vez (precarga + @font-face)`);
+      try { await cls(page); } catch (e) { e.message = `${path}: ${e.message}`; throw e; }
+      assert.deepEqual(problems, []);
+      await ctx.close();
+    }
+  });
+}
 T(`[${BR}] aviso de vacaciones sin JavaScript: se ve según la fecha del build`, async () => {
   const ctx = await browser.newContext({ javaScriptEnabled: false }); const page = await ctx.newPage();
   await page.goto(BASE + "/");
