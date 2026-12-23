@@ -32,7 +32,17 @@ if (str_ends_with($file, '.php')) { chdir(dirname($file)); require $file; return
 $mime = ['html' => 'text/html; charset=utf-8', 'css' => 'text/css', 'js' => 'text/javascript', 'json' => 'application/json', 'txt' => 'text/plain; charset=utf-8', 'xml' => 'application/xml',
   'svg' => 'image/svg+xml', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'webp' => 'image/webp', 'avif' => 'image/avif', 'woff2' => 'font/woff2', 'mp4' => 'video/mp4', 'webm' => 'video/webm', 'ico' => 'image/x-icon'];
 $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-header('Content-Type: ' . ($mime[$ext] ?? 'application/octet-stream'));
+$type = $mime[$ext] ?? 'application/octet-stream';
+header('Content-Type: ' . $type);
 header('Accept-Ranges: none');
+// Compresión como en el hosting: los mismos tipos que «AddOutputFilterByType DEFLATE» de public/.htaccess.
+// Sin esto, Lighthouse simula la carga con HTML, CSS y JS sin comprimir y el resultado no se parece al real.
+static $gz = null;
+if ($gz === null) { $gz = []; $main = @file_get_contents(__DIR__ . '/../public/.htaccess') ?: ''; if (preg_match('/AddOutputFilterByType DEFLATE (.+)$/m', $main, $g)) $gz = preg_split('/\s+/', trim($g[1])); }
+if (in_array(strtok($type, ';'), $gz, true) && str_contains($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip')) {
+  header('Content-Encoding: gzip'); header('Vary: Accept-Encoding');
+  echo gzencode(file_get_contents($file), 6);
+  return true;
+}
 readfile($file);
 return true;

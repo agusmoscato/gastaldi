@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { siteConfig } from "@/content/site.config";
 import { BrandMark } from "./Logo";
 import { media } from "@/content/media";
-import { AvisoBar } from "./AvisoBar";
 import { WhatsAppButton } from "./WhatsAppButton";
 import { ListaButton } from "./lista/ListaButton";
 
@@ -37,7 +36,6 @@ export function Header() {
 
   return (
     <>
-    <AvisoBar />
     <header className={`hdr on-dark sticky top-0 z-40 text-white ${scrolled ? "scrolled" : ""}`}>
       <div className="hdr-in mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 md:h-20 md:px-8">
         <Link href="/" className="flex min-w-0 items-center gap-3" aria-label={`${siteConfig.nombre} - Inicio`}>

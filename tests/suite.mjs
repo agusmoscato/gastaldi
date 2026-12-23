@@ -268,14 +268,65 @@ T("servidor: _lib, archivos ocultos y logs bloqueados; headers de seguridad pres
 });
 
 /* ------------------------------ Aviso de vacaciones ------------------------------ */
+const AVISO = '[role=region][aria-label=Aviso]';
+/** Suma de layout shifts sin interacción (CLS) desde que empieza a cargar la página. */
+/**
+ * Layout shifts sin interacción desde que empieza a cargar. Se separan los que mueven algo fuera del <header> (aviso, portada,
+ * contenido: tienen que dar 0) de los del menú de escritorio, que se corre 1–2 px en horizontal cuando llega la fuente del texto (≈0,0001).
+ */
+const medirCls = (page) => page.addInitScript(() => { window.__cls = 0; window.__clsHdr = 0; window.__clsSrc = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) {
+  const fuera = e.sources.some((x) => !x.node?.closest?.("header"));
+  if (fuera) { window.__cls += e.value; window.__clsSrc.push(e.sources.map((x) => `${x.node?.nodeName}.${String(x.node?.className ?? "").slice(0, 50)} y${Math.round(x.previousRect.y)}→${Math.round(x.currentRect.y)} h${Math.round(x.previousRect.height)}→${Math.round(x.currentRect.height)}`).join(" | ")); } else window.__clsHdr += e.value;
+} }).observe({ type: "layout-shift", buffered: true }); } catch {} });
+const cls = async (page) => { const [v, h, src] = await page.evaluate(() => [window.__cls, window.__clsHdr, window.__clsSrc]); assert.equal(v, 0, `CLS ${v}: ${src.join(" ; ")}`); assert.ok(h < 0.001, `menú del header: ${h}`); };
+/** Simula un build hecho fuera del rango de fechas (el HTML trae el aviso oculto). */
+const buildFueraDeRango = (page) => page.route((u) => u.pathname === "/", async (r) => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()).replace('data-b="1"', 'data-b="0"') }); });
 for (const [fecha, visible] of [["2026-12-19T12:00:00-03:00", false], ["2026-12-20T00:30:00-03:00", true], ["2027-01-15T23:30:00-03:00", true], ["2027-01-16T00:30:00-03:00", false]]) {
-  T(`[${BR}] aviso de vacaciones ${visible ? "visible" : "oculto"} el ${fecha}`, async () => {
-    const { ctx, page } = await open("/", { clock: fecha });
-    await page.waitForTimeout(500);
-    assert.equal(await page.locator('[role=region][aria-label=Aviso]').count(), visible ? 1 : 0);
-    await ctx.close();
-  });
+  for (const fuera of [false, true]) {
+    T(`[${BR}] aviso de vacaciones ${visible ? "visible" : "oculto"} el ${fecha}${fuera ? " (build fuera del rango)" : ""}, sin mover el contenido`, async () => {
+      const { ctx, page, problems } = await open(null, { clock: fecha });
+      await medirCls(page); if (fuera) await buildFueraDeRango(page);
+      await page.goto(BASE + "/", { waitUntil: "load" }); await page.waitForTimeout(600);
+      assert.equal(await page.locator(AVISO).isVisible(), visible);
+      if (BR === "chromium") await cls(page);
+      assert.deepEqual(problems, []);
+      await ctx.close();
+    });
+  }
 }
+T(`[${BR}] aviso de vacaciones: sale en el HTML estático, se cierra, queda cerrado al recargar y vuelve si cambia el texto`, async () => {
+  const html = await (await fetch(BASE + "/")).text();
+  assert.match(html, /<div id="aviso" role="region" aria-label="Aviso" data-b="[01]"/, "el aviso viene en el HTML");
+  assert.ok(html.indexOf('id="aviso"') < html.indexOf("<header"), "va arriba del header");
+  const { ctx, page } = await open(null, { clock: "2026-12-28T10:00:00-03:00" });
+  await medirCls(page);
+  await page.goto(BASE + "/", { waitUntil: "load" });
+  await page.getByRole("button", { name: "Cerrar aviso" }).click();
+  await page.locator(AVISO).waitFor({ state: "hidden" });
+  await page.reload({ waitUntil: "load" }); await page.waitForTimeout(400);
+  assert.equal(await page.locator(AVISO).isVisible(), false, "sigue cerrado");
+  if (BR === "chromium") await cls(page);
+  await page.evaluate(() => localStorage.setItem("aviso-cerrado", "otro texto viejo"));
+  await page.reload({ waitUntil: "load" });
+  assert.equal(await page.locator(AVISO).isVisible(), true, "un aviso nuevo se vuelve a mostrar");
+  await ctx.close();
+});
+T(`[chromium] Inicio en el celular con el aviso visible: CLS 0 (también el header)`, chromium_only, async () => {
+  const { ctx, page, problems } = await open(null, { w: 412, h: 823, touch: true, mobile: true, clock: "2026-12-28T10:00:00-03:00" });
+  await medirCls(page);
+  await page.goto(BASE + "/", { waitUntil: "load" }); await page.waitForTimeout(1500);
+  assert.equal(await page.locator(AVISO).isVisible(), true);
+  assert.deepEqual(await page.evaluate(() => [window.__cls, window.__clsHdr]), [0, 0], (await page.evaluate(() => window.__clsSrc)).join(" ; "));
+  assert.deepEqual(problems, []);
+  await ctx.close();
+});
+T(`[${BR}] aviso de vacaciones sin JavaScript: se ve según la fecha del build`, async () => {
+  const ctx = await browser.newContext({ javaScriptEnabled: false }); const page = await ctx.newPage();
+  await page.goto(BASE + "/");
+  const b = await page.locator(AVISO).getAttribute("data-b");
+  assert.equal(await page.locator(AVISO).isVisible(), b === "1");
+  await ctx.close();
+});
 
 /* ------------------------------ SEO ------------------------------ */
 T(`[${BR}] SEO: un h1, title/description, canonical, OG, JSON-LD`, async () => {

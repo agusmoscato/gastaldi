@@ -1054,14 +1054,15 @@ test("etapa 5 · build: textos, fotos, video con su póster, galería, historia 
 
 test("importación inicial: alts desde .alt.txt, SELECCION.json o los que ya publica la web; sin ninguno queda «Revisar»", async () => {
   const dir = join(DATA, "imp-fotos"), IDATA = join(DATA, "imp-data"); rmSync(dir, { recursive: true, force: true }); rmSync(IDATA, { recursive: true, force: true });
-  const sel = JSON.parse(readFileSync(join(ROOT, "media-raw/SELECCION.json"), "utf8"));
+  // SELECCION.json propio (el real está en media-raw/, que no va al repositorio): al lado de la carpeta, que es donde lo busca por defecto
+  const eq = { dest: "equipo", name: "eq-mostrador", alt: "Dos personas del equipo atendiendo en el mostrador del corralón" };   // solo en SELECCION.json
+  writeFileSync(join(DATA, "SELECCION.json"), JSON.stringify({ frames: [{ dest: "galeria", name: "otra", alt: "" }], fotos: [eq] }));
   const site = JSON.parse(readFileSync(join(ROOT, "content/media.generated.json"), "utf8"));
-  const eq = sel.fotos.concat(sel.frames).find((e) => e.dest === "equipo");   // solo en SELECCION.json
   const loc0 = site.fotos.local[0]; const locName = loc0.base.split("/").pop();   // solo en content (lo que publica la web)
   const mk = (rel, alt) => { const p = join(dir, rel); execFileSync(process.execPath, ["-e", `require("fs").mkdirSync(${JSON.stringify(join(p, ".."))},{recursive:true})`]); return noiseJpeg(320, 240).then((b) => { writeFileSync(p, b); if (alt) writeFileSync(p.replace(/\.jpg$/, ".alt.txt"), alt); }); };
   await mk("galeria/g01-propia.jpg", "Texto del alt.txt"); await mk("galeria/g02-sin-nada.jpg"); await mk(`equipo/${eq.name}.jpg`); await mk(`local/${locName}.jpg`);
   const ienv = { ...env, PANEL_DATA: IDATA };
-  const out = execFileSync("php", [join(process.env.GASTALDI_PRIVATE, "app/cli/import-media.php"), dir, `--seleccion=${join(ROOT, "media-raw/SELECCION.json")}`], { env: ienv, encoding: "utf8" });
+  const out = execFileSync("php", [join(process.env.GASTALDI_PRIVATE, "app/cli/import-media.php"), dir], { env: ienv, encoding: "utf8" });
   assert.match(out, /Sin descripción \(quedan marcadas «Revisar» en el panel\): galeria\/g02-sin-nada\.jpg\n/);
   execFileSync("php", [join(process.env.GASTALDI_PRIVATE, "app/cli/export-content.php"), join(IDATA, "ex")], { env: ienv });
   const ini = JSON.parse(readFileSync(join(IDATA, "ex/inicio.json"), "utf8")), nos = JSON.parse(readFileSync(join(IDATA, "ex/nosotros.json"), "utf8"));

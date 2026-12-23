@@ -28,7 +28,9 @@ Todo el contenido vive en `/content`:
 Páginas por rubro (`/productos/[rubro]`) o un CMS headless: los componentes reciben datos por props, solo hay que cambiar la fuente en `content/`.
 
 ## Aviso de cierre (vacaciones)
-En `content/site.config.ts` → `aviso`: `texto`, `desde` y `hasta` (formato `AAAA-MM-DD`, ambos días inclusive, hora de Argentina). Se muestra como barra fina arriba del header solo entre esas fechas y se puede cerrar (recuerda el cierre durante la sesión). Con `desde` o `hasta` vacíos no aparece. Valor actual: 20/12/2026 al 15/01/2027.
+En `content/site.config.ts` → `aviso`: `texto`, `desde` y `hasta` (formato `AAAA-MM-DD`, ambos días inclusive, hora de Argentina). Se muestra como barra fina arriba del header solo entre esas fechas y se puede cerrar (queda cerrado en ese dispositivo hasta que cambie el texto). Con `desde` o `hasta` vacíos no aparece.
+
+**Sin saltos de diseño (CLS 0):** el aviso sale en el HTML estático; si al compilar la fecha está en el rango, ya se ve sin esperar al JS. Un script chico que va justo debajo corre antes de que se pinte el resto y decide con la fecha real: lo oculta si venció o si la persona lo cerró (`localStorage`), o lo muestra si entró en el rango después del build. Como eso pasa antes de pintar el contenido, nunca lo empuja. La tipografía de títulos usa `font-display: optional` por lo mismo: con `swap`, al llegar la Archivo semi-extendida el título de la portada cortaba en más renglones y movía la página. Valor actual: 20/12/2026 al 15/01/2027.
 
 ## Cargar fotos, videos y logo (`npm run media`)
 Copiá los archivos tal cual llegan a **`/media-raw`** (no se sube al repo) y corré:
@@ -242,7 +244,7 @@ Solo `transform` y `opacity`, 150–700 ms, sin librerías: hero por palabras co
 
 ## Pruebas
 - **CI** (`.github/workflows/ci.yml`, en cada push): suite completa sitio + panel con el Chrome del runner, y la prueba de HEIC real con libheif.
-- **Lighthouse** (modo celular): `npm run build && npm run lighthouse` (Inicio y Productos; o `npm run lighthouse -- /nosotros/`). Reportes en `tests/.tmp/lighthouse/`.
+- **Lighthouse** (modo celular): `npm run build && npm run lighthouse` (Inicio y Productos; o `npm run lighthouse -- /nosotros/`). Reportes en `tests/.tmp/lighthouse/`. Cada corrida abre un Chrome nuevo (carga en frío, como PageSpeed) y `LH_RUNS=5` muestra la mediana y el rango. El servidor de prueba comprime HTML, CSS y JS como el `.htaccess` del hosting; sin eso el puntaje simulado no se parece al real.
 ```bash
 npm run test:e2e                          # Chrome: build real + php -S + Playwright (fase base y fase con medios de prueba)
 E2E_BROWSERS=chromium,firefox,webkit npm run test:e2e   # (requiere: npx playwright-core install firefox webkit)

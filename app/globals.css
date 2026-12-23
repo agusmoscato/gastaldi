@@ -176,3 +176,8 @@ html[data-hero="1"] .wa-in { opacity: 0; visibility: hidden; pointer-events: non
   .lista-badge, .lista-float, .lista-fondo, .lista-sheet, .lista-form { animation: none; }
   .lista-check path { animation: none; stroke-dashoffset: 0; }
 }
+
+/* Aviso: visible según la fecha del build (data-b) hasta que el script decide con la fecha real (data-aviso en <html>) */
+.aviso[data-b="0"] { display: none; }
+html[data-aviso="on"] .aviso { display: block; }
+html[data-aviso="off"] .aviso { display: none; }
