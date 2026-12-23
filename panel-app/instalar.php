@@ -14,13 +14,25 @@ function inst_cleanup(): void { @unlink(inst_token_file()); @unlink(__FILE__); }
 /** Dónde quedó cada cosa, para chequear que nada privado esté adentro de public_html. */
 function inst_checks(): array {
   $web = realpath(G_WEB) ?: G_WEB; $priv = realpath(G_PRIVATE) ?: G_PRIVATE; $cfg = (string)(p_cfg()['_path'] ?? ''); $data = realpath(p_dir()) ?: p_dir();
-  $inside = fn(string $p) => $p !== '' && str_starts_with(str_replace('\\', '/', $p) . '/', rtrim(str_replace('\\', '/', $web), '/') . '/');
+  // Fuera del sitio y fuera de CUALQUIER public_html (si el sitio es una carpeta del public_html de otro dominio, la de al lado se vería desde ese dominio).
+  $inside = fn(string $p) => $p !== '' && (str_starts_with(str_replace('\\', '/', $p) . '/', rtrim(str_replace('\\', '/', $web), '/') . '/') || str_contains(str_replace('\\', '/', $p) . '/', '/public_html/'));
   return [
     ['Carpeta del sitio', $web, true],
     ['Carpeta privada', $priv, !$inside($priv)],
     ['config.php', $cfg, $cfg !== '' && !$inside($cfg)],
     ['Base y fotos (data)', $data, !$inside($data) && is_writable($data)],
+    inst_mail_check($cfg),
   ];
+}
+
+/** Los mails de config.php: ninguno puede seguir en «COMPLETAR» y tienen que estar los que se usan en este sitio. */
+function inst_mail_check(string $cfg): array {
+  $raw = is_file($cfg) ? (require $cfg) : [];
+  $raw = is_array($raw) ? $raw : [];
+  $falta = [];
+  foreach (['mail_to', 'mail_to_staging', 'mail_from', 'aviso_to'] as $k) if (stripos((string)($raw[$k] ?? ''), 'COMPLETAR') !== false) $falta[] = $k;
+  foreach ([p_is_staging() ? 'mail_to_staging' : 'mail_to', 'mail_from'] as $k) if (!in_array($k, $falta, true) && !filter_var(trim(explode(',', (string)($raw[$k] ?? ''))[0]), FILTER_VALIDATE_EMAIL)) $falta[] = $k;
+  return ['Mails de config.php', $falta ? 'falta completar: ' . implode(', ', $falta) : 'completos', !$falta];
 }
 
 function page_instalar(): never {

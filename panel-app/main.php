@@ -25,6 +25,8 @@ if ($page === 'api-paquete' || $page === 'api-publicado') pub_api($page);
 
 p_headers();
 p_session_start();
+// Anota dónde está el sitio, para los comandos del Cron (cli/_web.php) cuando no es la public_html de al lado.
+{ $wp = p_dir() . '/web-path.txt'; $w = str_replace('\\', '/', realpath(G_WEB) ?: G_WEB); if (@file_get_contents($wp) !== $w) @file_put_contents($wp, $w); }
 
 // Instalador de un solo uso (app/instalar.php): solo existe hasta que se crea el primer usuario; después se borra solo.
 if (is_file(__DIR__ . '/instalar.php') && ($page === 'instalar' || !p_db()->query('SELECT 1 FROM users LIMIT 1')->fetchColumn())) { require __DIR__ . '/instalar.php'; page_instalar(); exit; }

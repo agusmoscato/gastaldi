@@ -12,7 +12,8 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 define('G_PANEL', true);
 // Raíz web: GASTALDI_WEB, o la carpeta public_html hermana de la privada (donde vive este código).
-define('G_WEB', rtrim(getenv('GASTALDI_WEB') ?: dirname(__DIR__, 2) . '/../public_html', '/\\'));
+require_once __DIR__ . '/_web.php';
+define('G_WEB', cli_web());
 require dirname(__DIR__) . '/core.php';
 date_default_timezone_set('America/Argentina/Buenos_Aires');
 

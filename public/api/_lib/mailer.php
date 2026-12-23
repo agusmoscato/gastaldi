@@ -16,14 +16,25 @@ function g_config(): array {
   $candidates = array_filter([
     getenv('GASTALDI_CONFIG') ?: null,
     is_string($ptrDir) && $ptrDir !== '' ? rtrim($ptrDir, '/\\') . '/config.php' : null,
+    g_outer_private(dirname(__DIR__, 2)),                       // sitio en una carpeta dentro del public_html de otro dominio
     dirname(__DIR__, 3) . '/gastaldi-private/config.php',      // hermana de public_html (fuera de la web)
     dirname($_SERVER['DOCUMENT_ROOT'] ?? __DIR__) . '/gastaldi-private/config.php',
     __DIR__ . '/config.php',                                    // plan B: esta carpeta está bloqueada
   ]);
   foreach ($candidates as $f) {
-    if (is_file($f)) { $c = require $f; if (is_array($c)) { $c['_path'] = $f; return $cfg = $c; } }
+    if (is_file($f)) { $c = require $f; if (is_array($c)) {
+      // Un mail que quedó «COMPLETAR» cuenta como vacío: no se intenta mandar a una dirección inválida.
+      foreach (['mail_to', 'mail_to_staging', 'mail_from', 'aviso_to'] as $k) if (is_string($c[$k] ?? null) && stripos($c[$k], 'COMPLETAR') !== false) $c[$k] = '';
+      $c['_path'] = $f; return $cfg = $c;
+    } }
   }
   return $cfg = [];
+}
+
+/** …/domains/otro/public_html/gastaldi → …/domains/otro/gastaldi-private/config.php (al lado del public_html de afuera). */
+function g_outer_private(string $web): ?string {
+  $w = str_replace('\\', '/', $web); $i = strrpos($w, '/public_html/');
+  return $i === false ? null : substr($w, 0, $i) . '/gastaldi-private/config.php';
 }
 
 function g_data_dir(): string {

@@ -7,11 +7,16 @@ declare(strict_types=1);
 define('G_PANEL', true);
 define('G_WEB', dirname(__DIR__));
 
-/** Carpeta privada: GASTALDI_PRIVATE (pruebas) → api/_lib/private-path.php (lo escribe el deploy) → hermana de public_html. */
+/**
+ * Carpeta privada: GASTALDI_PRIVATE (pruebas) → api/_lib/private-path.php (opcional) → si el sitio es una carpeta dentro del
+ * public_html de otro dominio (…/domains/otro/public_html/gastaldi), al lado de ESE public_html → hermana de public_html.
+ */
 function g_private_dir(): ?string {
   $c = [getenv('GASTALDI_PRIVATE') ?: null];
   $ptr = G_WEB . '/api/_lib/private-path.php';
   if (is_file($ptr)) { $p = require $ptr; if (is_string($p)) $c[] = $p; }
+  $w = str_replace('\\', '/', G_WEB); $i = strrpos($w, '/public_html/');
+  if ($i !== false) $c[] = substr($w, 0, $i) . '/gastaldi-private';
   $c[] = dirname(G_WEB) . '/gastaldi-private';
   foreach ($c as $d) if ($d && is_file(rtrim($d, '/\\') . '/app/main.php')) return rtrim($d, '/\\');
   return null;

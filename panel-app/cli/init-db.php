@@ -10,7 +10,8 @@
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 define('G_PANEL', true);
-define('G_WEB', rtrim(getenv('GASTALDI_WEB') ?: dirname(__DIR__, 2) . '/../public_html', '/\\'));
+require_once __DIR__ . '/_web.php';
+define('G_WEB', cli_web());
 require dirname(__DIR__) . '/core.php';
 require dirname(__DIR__) . '/content.php';
 require dirname(__DIR__) . '/catalog.php';

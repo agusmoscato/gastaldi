@@ -1300,6 +1300,14 @@ test("instalador web de un solo uso: con la clave crea el primer usuario, se bor
     assert.equal(r.status, 200); assert.match(r.text_, /Instalar el panel/); assert.doesNotMatch(r.text_, /class="bad"/, "todo fuera de la carpeta del sitio");
     assert.equal((await ireq(c, "/admin/?p=login")).status, 200, "cualquier página lleva al instalador mientras no hay usuarios");
     const form = (clave, extra = {}) => ({ _csrf: c.csrf(r.text_), clave, email: "agus@moscode.test", name: "Agustín", role: "moscode", password: "frase larga para instalar", password2: "frase larga para instalar", ...extra });
+    // un mail de config.php que quedó en COMPLETAR frena la instalación, aunque la clave sea la correcta
+    const cfgOk = readFileSync(cfg, "utf8");
+    writeFileSync(cfg, cfgOk.replace("return $c;", "$c['mail_from'] = 'COMPLETAR: casilla de hPanel'; return $c;"));
+    r = await ireq(c, "/admin/?p=instalar"); assert.match(r.text_, /class="bad"><strong>✖ Mails de config\.php<\/strong><code>falta completar: mail_from</);
+    await ireq(c, "/admin/?p=instalar", { method: "POST", form: form(KEY) });
+    r = await ireq(c, "/admin/?p=instalar"); assert.match(r.text_, /Primero corregí/); assert.equal(existsSync(join(PRIV, "app/instalar.php")), true);
+    writeFileSync(cfg, cfgOk);
+    r = await ireq(c, "/admin/?p=instalar"); assert.doesNotMatch(r.text_, /class="bad"/);
     await ireq(c, "/admin/?p=instalar", { method: "POST", form: form("MAL0-MAL0-MAL0-MAL0") });
     r = await ireq(c, "/admin/?p=instalar"); assert.match(r.text_, /clave de instalación no es correcta/);
     await ireq(c, "/admin/?p=instalar", { method: "POST", form: form(KEY, { password2: "otra cosa distinta" }) });
@@ -1334,5 +1342,39 @@ test("instalador: 5 claves equivocadas bloquean la IP 15 minutos, aunque la sext
     let r = await go("/admin/?p=instalar");
     for (let i = 0; i < 6; i++) { await go("/admin/?p=instalar", { _csrf: c.csrf(r.text_), clave: i < 5 ? `MAL${i}-MAL0-MAL0-MAL0` : "WXYZ-WXYZ-WXYZ-WXYZ", email: "a@moscode.test", role: "moscode", password: "frase larga para instalar", password2: "frase larga para instalar" }); r = await go("/admin/?p=instalar"); }
     assert.match(r.text_, /Demasiados intentos/); assert.equal(existsSync(join(PRIV, "app/instalar.php")), true, "no se instaló");
+  } finally { srv.kill(); }
+});
+
+test("subdominio creado como carpeta de otro sitio (domains/otro/public_html/gastaldi): la carpeta privada va al lado de ESE public_html y todo la encuentra solo", { timeout: 60000 }, async () => {
+  const { spawn } = await import("node:child_process"); const { cpSync, mkdirSync, renameSync } = await import("node:fs");
+  const D = join(DATA, "subcarpeta", "domains", "otro"), SITE = join(D, "public_html", "gastaldi"), PRIV = join(D, "gastaldi-private"), PORT = 3295, IB = `http://127.0.0.1:${PORT}`;
+  rmSync(join(DATA, "subcarpeta"), { recursive: true, force: true }); mkdirSync(SITE, { recursive: true });
+  for (const f of ["admin", "api", "404.html", "index.html"]) cpSync(join(ROOT, "out", f), join(SITE, f), { recursive: true });
+  cpSync(join(ROOT, "panel-app"), join(PRIV, "app"), { recursive: true }); cpSync(join(ROOT, "content/data"), join(PRIV, "app/seed"), { recursive: true }); cpSync(join(ROOT, "content/media.generated.json"), join(PRIV, "app/seed/media.generated.json"));
+  writeFileSync(join(PRIV, "config.php"), `<?php $c = require ${JSON.stringify(join(ROOT, "tests/config.panel.php").replace(/\\/g, "/"))}; $c['data_dir'] = null; $c['mail_file'] = __DIR__ . '/data/mails.log'; $c['panel_url'] = '${IB}/admin/'; return $c;`);
+  // sin GASTALDI_CONFIG / GASTALDI_PRIVATE / GASTALDI_WEB: como en el servidor
+  const env = { ...process.env }; for (const k of ["GASTALDI_CONFIG", "GASTALDI_PRIVATE", "GASTALDI_WEB", "PANEL_DATA"]) delete env[k];
+  const KEY = "SUBC-ARPE-TA23-4567";
+  execFileSync("php", [join(PRIV, "app/cli/init-db.php")], { env: { ...env, GASTALDI_WEB: SITE, INSTALL_KEY: KEY } });
+  assert.equal(existsSync(join(PRIV, "data/panel.sqlite")), true, "la base queda en gastaldi-private/data (config.php hallado al lado del public_html de afuera)");
+  const srv = spawn("php", ["-S", `127.0.0.1:${PORT}`, "-t", SITE, join(ROOT, "tests/router.php")], { env, stdio: "ignore" });
+  try {
+    await new Promise((s) => setTimeout(s, 1000));
+    const c = new C();
+    const go = async (path, form) => { const r = await fetch(IB + path, { method: form ? "POST" : "GET", redirect: "manual", body: form ? new URLSearchParams(form) : undefined, headers: { cookie: c.cookies(), "x-forwarded-for": c.ip, ...(form ? { "content-type": "application/x-www-form-urlencoded" } : {}) } }); for (const sc of r.headers.getSetCookie()) { const [kv] = sc.split(";"); const i = kv.indexOf("="); c.jar[kv.slice(0, i)] = kv.slice(i + 1); } r.text_ = await r.text(); return r; };
+    // mal puesta: dentro del public_html de afuera (se vería en otro/gastaldi-private) → el instalador no deja seguir
+    renameSync(PRIV, join(D, "public_html", "gastaldi-private"));
+    let r = await go("/admin/");
+    assert.match(r.text_, /class="bad"><strong>✖ Carpeta privada/, "dentro de un public_html, aunque no sea el del sitio");
+    renameSync(join(D, "public_html", "gastaldi-private"), PRIV);
+    r = await go("/admin/");
+    assert.equal(r.status, 200); assert.match(r.text_, /Instalar el panel/); assert.doesNotMatch(r.text_, /class="bad"/);
+    assert.match(r.text_, /<code>[^<]*domains[\\/]otro[\\/]gastaldi-private<\/code>/, "muestra la carpeta privada de al lado del public_html de afuera");
+    r = await go("/admin/?p=instalar", { _csrf: c.csrf(r.text_), clave: KEY, email: "agus@moscode.test", name: "Agustín", role: "moscode", password: "frase larga para instalar", password2: "frase larga para instalar" });
+    assert.equal(r.status, 303); assert.equal(existsSync(join(PRIV, "app/instalar.php")), false);
+    // el panel anotó dónde está el sitio, y el backup del Cron (sin variables) lo usa
+    assert.equal(readFileSync(join(PRIV, "data/web-path.txt"), "utf8").replace(/\\/g, "/").toLowerCase(), SITE.replace(/\\/g, "/").toLowerCase());
+    execFileSync("php", [join(PRIV, "app/cli/backup.php")], { env, stdio: "pipe" });
+    assert.ok(readdirSync(join(PRIV, "data/backups")).some((f) => /^panel-\d{8}-\d{6}\.sqlite\.gz$/.test(f)), "backup hecho");
   } finally { srv.kill(); }
 });

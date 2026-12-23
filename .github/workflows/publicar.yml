@@ -95,9 +95,9 @@ jobs:
           case "$PRIVATE/" in "$REMOTE/"*) echo "La carpeta privada no puede estar dentro de public_html"; exit 1;; esac
           # 1) sitio nuevo al lado, conservando lo que no genera el build (validación del SSL, puntero a la carpeta privada)
           $SSH "$USER@$HOST" "rm -rf '$REMOTE.nuevo' && cp -a '$REMOTE' '$REMOTE.nuevo'"
-          rsync -az --delete --exclude '/.well-known/' --exclude '/api/_lib/private-path.php' -e "$SSH" "paquetes/$DESTINO/public_html/" "$USER@$HOST:$REMOTE.nuevo/"
+          rsync -az --delete --exclude '/.well-known/' --exclude '/api/_lib/private-path.php' -e "$SSH" "paquetes/.armado/$DESTINO/public_html/" "$USER@$HOST:$REMOTE.nuevo/"
           # 2) código del panel (nunca config.php ni data/)
-          rsync -az --delete -e "$SSH" "paquetes/$DESTINO/gastaldi-private/app/" "$USER@$HOST:$PRIVATE/app/"
+          rsync -az --delete -e "$SSH" "paquetes/.armado/$DESTINO/gastaldi-private/app/" "$USER@$HOST:$PRIVATE/app/"
           # 3) cambio de carpeta: lo viejo queda en .anterior para volver atrás a mano
           $SSH "$USER@$HOST" "rm -rf '$REMOTE.anterior' && mv '$REMOTE' '$REMOTE.anterior' && mv '$REMOTE.nuevo' '$REMOTE'"
       - name: Avisar al panel que quedó publicado
