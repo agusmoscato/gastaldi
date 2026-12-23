@@ -30,7 +30,7 @@ Páginas por rubro (`/productos/[rubro]`) o un CMS headless: los componentes rec
 ## Aviso de cierre (vacaciones)
 En `content/site.config.ts` → `aviso`: `texto`, `desde` y `hasta` (formato `AAAA-MM-DD`, ambos días inclusive, hora de Argentina). Se muestra como barra fina arriba del header solo entre esas fechas y se puede cerrar (queda cerrado en ese dispositivo hasta que cambie el texto). Con `desde` o `hasta` vacíos no aparece.
 
-**Sin saltos de diseño (CLS 0):** el aviso sale en el HTML estático; si al compilar la fecha está en el rango, ya se ve sin esperar al JS. Un script chico que va justo debajo corre antes de que se pinte el resto y decide con la fecha real: lo oculta si venció o si la persona lo cerró (`localStorage`), o lo muestra si entró en el rango después del build. Como eso pasa antes de pintar el contenido, nunca lo empuja. La tipografía de títulos (Archivo) tampoco mueve nada: va en `public/fonts/archivo-latin-v1.woff2` con nombre fijo, precargada desde `app/layout.tsx` y con `font-display: swap`, así la marca siempre termina en Archivo. Mientras llega se ve un respaldo del sistema (Arial Bold, o Roboto en Android) escalado con `size-adjust` para ocupar el mismo ancho que Archivo a wdth 112 / 800 / mayúsculas, y los títulos cortan en los mismos renglones (medición y valores en `app/globals.css`). El título de la portada es un solo texto: la animación por palabras movía cada palabra al llegar la fuente, ahora se descubre con una máscara. No se usa `next/font` para Archivo porque, compilando en Windows, Next 15.5 no genera la precarga (su manifiesto busca rutas con `/`). Si se cambia el archivo de la fuente, cambiarle la versión en el nombre (`-v2`): `/fonts/` se sirve con caché de un año. Test: «Archivo llega 1,5 s tarde» (CLS 0 en cinco páginas, celular y escritorio). Valor actual: 20/12/2026 al 15/01/2027.
+**Sin saltos de diseño (CLS 0):** el aviso sale en el HTML estático; si al compilar la fecha está en el rango, ya se ve sin esperar al JS. Un script chico que va justo debajo corre antes de que se pinte el resto y decide con la fecha real: lo oculta si venció o si la persona lo cerró (`localStorage`), o lo muestra si entró en el rango después del build. Como eso pasa antes de pintar el contenido, nunca lo empuja. La tipografía de títulos (Archivo) tampoco mueve nada: va en `public/fonts/archivo-latin-v1.woff2` con nombre fijo, precargada desde `app/layout.tsx` y con `font-display: swap`, así la marca siempre termina en Archivo. Mientras llega se ve un respaldo del sistema (Arial Bold, o Roboto en Android) escalado con `size-adjust` para ocupar el mismo ancho que Archivo a wdth 112 / 800 / mayúsculas, y los títulos cortan en los mismos renglones (medición y valores en `app/globals.css`). El título de la portada es un solo texto: la animación por palabras movía cada palabra al llegar la fuente, ahora se descubre con una máscara. No se usa `next/font` para ninguna de las dos fuentes porque, compilando en Windows, Next 15.5 no genera la precarga (su manifiesto busca rutas con `/`): el texto (Hanken Grotesk) también va desde `/fonts/`, precargado, con el respaldo de métricas que calculaba next/font; sin la precarga llegaba después de pintar y corría 1–2 px el menú y los chips de Productos. Si se cambia el archivo de la fuente, cambiarle la versión en el nombre (`-v2`): `/fonts/` se sirve con caché de un año. Test: «Archivo llega 1,5 s tarde» (CLS 0 en cinco páginas, celular y escritorio). Valor actual: 20/12/2026 al 15/01/2027.
 
 ## Cargar fotos, videos y logo (`npm run media`)
 Copiá los archivos tal cual llegan a **`/media-raw`** (no se sube al repo) y corré:
@@ -77,11 +77,12 @@ El sitio se exporta a HTML estático (`output: "export"`, `trailingSlash`, imág
 
 ### Estructura en el servidor
 ```
-/home/USUARIO/
-├── gastaldi-private/            ← FUERA de la web. Se crea con npm run build:hostinger
-│   ├── config.php               ← mail de destino/remitente, clave HMAC, límites, Turnstile
+~/domains/egastaldi.com.ar/
+├── gastaldi-private/            ← FUERA de la web, al lado de public_html. Viene en el paquete (npm run paquetes, ver INSTALAR.md)
+│   ├── config.php               ← mails, clave HMAC, límites, Turnstile, aviso_to (Avisar a Moscode)
 │   ├── .htaccess                ← "Require all denied" (por si el hosting lo sirve igual)
-│   └── data/                    ← se crea sola: rate.json (límite por IP) y php-errors.log
+│   ├── app/                     ← código del panel + seed (valores iniciales)
+│   └── data/                    ← panel.sqlite, uploads/ (originales), backups/ (Cron), sesiones, rate.json, php-errors.log
 └── public_html/                 ← contenido de /public_html del proyecto
     ├── .htaccess                ← HTTPS, sin www, redirecciones 301, headers, CSP, cache
     ├── index.html, nosotros/, productos/, mayoristas/, contacto/, 404.html, _next/, media/, brand/
@@ -124,7 +125,7 @@ Solo puede existir **un** registro SPF por dominio: si ya hay uno, sumar el `inc
 ### Activar Turnstile (solo si aparece spam real)
 1. Crear un widget en Cloudflare → Turnstile (dominio `egastaldi.com.ar`). Copiar *site key* y *secret key*.
 2. `gastaldi-private/config.php`: `'turnstile' => ['enabled' => true, 'secret' => 'LA_SECRET']`.
-3. `.env.local` → `NEXT_PUBLIC_TURNSTILE_SITEKEY=LA_SITE_KEY` y volver a generar (`npm run build:hostinger`). La CSP ya permite `challenges.cloudflare.com`.
+3. `.env.local` → `NEXT_PUBLIC_TURNSTILE_SITEKEY=LA_SITE_KEY` y volver a generar (`npm run paquetes:produccion`). La CSP ya permite `challenges.cloudflare.com`.
 
 ## Panel de administración (`/admin/`)
 PHP nativo + SQLite, sin Composer. El sitio público sigue siendo estático; el panel es lo único con lógica de servidor.
@@ -137,7 +138,7 @@ PHP nativo + SQLite, sin Composer. El sitio público sigue siendo estático; el 
 | Valores iniciales del panel | `content/data/*.json` | `gastaldi-private/app/seed/` |
 | Base SQLite, sesiones, uploads, logs | — | `gastaldi-private/data/` |
 
-`public/admin/index.php` ubica la carpeta privada (`GASTALDI_PRIVATE` en pruebas → `public_html/api/_lib/private-path.php` → carpeta hermana `gastaldi-private`) y le cede el control. `npm run build:hostinger` / `build:staging` copian `panel-app/` y los seeds a `gastaldi-private[-staging]/app/` (se pisa en cada build; `config.php` y `data/` no se tocan) y **falla si `admin/_inc` aparece en `public_html`**. El `.htaccess` de `/admin/` (solo `index.php` ejecuta) es una segunda barrera, no la única.
+`public/admin/index.php` ubica la carpeta privada (`GASTALDI_PRIVATE` en pruebas → `public_html/api/_lib/private-path.php` → carpeta hermana `gastaldi-private`) y le cede el control. `npm run paquetes` copia `panel-app/` y los seeds a `paquetes/<destino>/gastaldi-private/app/` y **falla si `admin/_inc` (o cualquier cosa privada) aparece en el zip del sitio**. El `.htaccess` de `/admin/` (solo `index.php` ejecuta) es una segunda barrera, no la única.
 
 **Estado:** hecho login, sesión, recuperación por mail, cambio de contraseña, usuarios (3 + Moscode), historial, bloqueo por intentos, **Contacto y datos + SEO** (etapa 3) y **Rubros y productos con subida de fotos** (etapa 4). Inicio, Nosotros, Mayoristas, publicación y lista de consulta llegan en las etapas siguientes (el menú las muestra como "Próximamente").
 
@@ -201,24 +202,31 @@ También completa Inicio y Nosotros (solo lo que todavía no tiene fotos propias
 - Probado en `tests/suite.mjs` (agregar, cantidad, quitar, recarga, vencimiento, mensaje idéntico al ejemplo, partes, texto malicioso, teclado, celular, eventos y carga diferida) y `tests/panel.test.mjs` (sección del panel y export).
 
 ### Instalar en Hostinger
-1. Subir el sitio como siempre y la carpeta privada **fuera** de `public_html`: `~/domains/egastaldi.com.ar/gastaldi-private/` (con `config.php`, `app/` y `.htaccess`).
-2. En `config.php` agregar `'panel_url' => 'https://egastaldi.com.ar/admin/'` (los links de los mails salen de acá, nunca del encabezado Host). `mail_from` tiene que ser una casilla real del dominio.
-3. Staging (`gastaldi.moscode.com.ar`): su propia carpeta privada, también fuera de lo público. Si no queda como hermana de su `public_html`, crear `public_html/api/_lib/private-path.php` con `<?php return '/home/USUARIO/ruta/a/gastaldi-private-staging';`.
-4. Crear el primer usuario por SSH (hPanel → SSH Access). Imprime una contraseña temporal una sola vez; hay que cambiarla al entrar:
+Paso a paso desde hPanel, sin terminal: **[INSTALAR.md](INSTALAR.md)**. `npm run paquetes` arma, para staging y producción, el zip del sitio y el de la carpeta privada (con `config.php` nuevo, la base ya creada con el catálogo actual y el instalador web de un solo uso habilitado). El primer usuario se crea en `/admin/` con la clave de `CLAVE-INSTALACION.txt`; el instalador (`app/instalar.php` + `data/instalar.json`) se borra solo al terminar y responde 404 si vuelve a aparecer con usuarios ya creados. Verifica antes que la carpeta privada, `config.php` y `data/` estén fuera de `public_html`.
+
+Usuarios por consola (alternativa, hPanel → Acceso SSH). Imprime una contraseña temporal una sola vez; hay que cambiarla al entrar:
 ```bash
 P=~/domains/egastaldi.com.ar/gastaldi-private/app/cli
 php $P/create-user.php dueno@mail.com "Nombre" owner
 php $P/create-user.php soporte@moscode.com.ar "Moscode" moscode
 php $P/create-user.php dueno@mail.com --reset      # nueva contraseña temporal
 ```
-(El CLI asume `public_html` hermana de la carpeta privada; si no, `GASTALDI_WEB=/ruta/a/public_html`.)
-5. Entrar a `https://egastaldi.com.ar/admin/`. "El panel no está instalado" = falta `gastaldi-private/app`; "Falta la configuración" = falta `config.php`.
+(El CLI asume `public_html` hermana de la carpeta privada; si no, `GASTALDI_WEB=/ruta/a/public_html`.) "El panel no está instalado" = falta `gastaldi-private/app`; "Falta la configuración" = falta `config.php`.
+
+Backup: `app/cli/backup.php` desde el Cron diario de hPanel (comando en INSTALAR.md): base con `VACUUM INTO` + gzip (últimas 14) y, los domingos, zip de los originales (últimos 4), en `data/backups/`. Solo escribe si falla.
+
+### Publicación: «Avisar a Moscode» (mientras la Action está apagada)
+El panel no publica solo todavía. En Inicio, «Estado de la web» lista las secciones con cambios sin publicar y el botón **Avisar a Moscode** manda a `aviso_to` (config.php; si está vacío, a los usuarios Soporte Moscode) el resumen: secciones pendientes y el historial desde la última publicación. Queda anotado («Le avisaste a Moscode el…»); si hay cambios después del aviso, vuelve a ofrecerlo. Para el rol Soporte Moscode, Inicio suma **Publicación manual**: «Descargar paquete» (contenido en JSON para `content/data` + originales de fotos y videos; «Solo textos» sin medios) y «Ya lo publiqué», que marca como publicado lo que había al bajar ese paquete (lo editado después sigue pendiente).
+
+Publicar a mano: `npm run aplicar-paquete -- <paquete.zip>` (escribe en `content/data` solo los archivos que cambiaron, con su formato, y procesa las fotos y videos nuevos) → `npm run paquetes:produccion` → subir `public_html.zip` (INSTALAR.md, paso 8) → «Ya lo publiqué».
+
+La Action `.github/workflows/publicar.yml` (bajar el paquete por la API firmada, procesar medios, armar y subir por SSH con cambio atómico de carpeta, y marcar publicado) está **armada y apagada**: corre solo con la variable de repo `PUBLICACION_AUTOMATICA=true`, y la API del panel responde 404 mientras `publish_hmac_secret` esté vacío. Firma: `hex(HMAC-SHA256(secreto, "<ts>\n<acción>"))` en `X-Gastaldi-Firma`, `X-Gastaldi-Ts` a menos de 5 minutos; 5 firmas malas bloquean la IP 15 minutos. Sin probar todavía contra Hostinger.
 
 ### Seguridad implementada
 Contraseñas Argon2id (bcrypt si el PHP no lo tiene), mínimo 10 caracteres · cookie `HttpOnly`, `Secure` (en HTTPS), `SameSite=Strict`, ID regenerado al entrar, vence a las 8 h o a los 60 min sin uso · cambiar la contraseña cierra las otras sesiones · CSRF en todo POST (token + Origin) · 5 intentos fallidos cada 15 min por IP y por usuario (con aviso de cuánto falta) · recuperación con link de un solo uso de 30 min, sin revelar si el email existe · CSP sin `unsafe-inline`, `noindex`, `no-store`, `frame-ancestors 'none'`, bloqueado en `robots.txt` · `_inc/` denegada por `.htaccess` y solo `index.php` se ejecuta · todo queda en el historial (nunca contraseñas ni tokens). Nota: el bloqueo por usuario permite que alguien tire 5 intentos a propósito para frenar un ingreso 15 min; es el costo de proteger contra fuerza bruta.
 
 ### Probar el panel
-`npm run test:e2e` incluye la fase "panel" (50 pruebas): acceso sin sesión, login, CSRF, bloqueo, sesión, contraseñas, recuperación, usuarios, XSS, que la lógica no esté en la web, export idéntico al seed, validación y guardado de cada sección de Contacto/SEO, versiones y restauración; y de la etapa 4: subida en partes con corte y reanudación, EXIF enderezado y GPS borrado, rechazo de PHP/SVG/GIF/HTML disfrazados, HEIC por convertir, MOV con `Range`, topes, CSRF y origen, alta/edición/orden/papelera/versiones de rubros y productos, buscador y filtros, export idéntico al seed, una subida real desde Chromium en modo celular (foto de 4000 px achicada en el navegador, sin EXIF, con corte de conexión y «Reintentar») y un build real con la foto del panel y su punto de foco en el HTML. Los tests no corren las reglas del `.htaccess`: en el hosting real verificar que `/admin/assets/cualquier.php`, `/admin/_inc/`, `/gastaldi-private/` y la carpeta de uploads den 403 o no existan.
+`npm run test:e2e` incluye la fase "panel" (72 pruebas; además de lo de abajo: «Avisar a Moscode», paquete y «Ya lo publiqué», API firmada, backup e instalador de un solo uso): acceso sin sesión, login, CSRF, bloqueo, sesión, contraseñas, recuperación, usuarios, XSS, que la lógica no esté en la web, export idéntico al seed, validación y guardado de cada sección de Contacto/SEO, versiones y restauración; y de la etapa 4: subida en partes con corte y reanudación, EXIF enderezado y GPS borrado, rechazo de PHP/SVG/GIF/HTML disfrazados, HEIC por convertir, MOV con `Range`, topes, CSRF y origen, alta/edición/orden/papelera/versiones de rubros y productos, buscador y filtros, export idéntico al seed, una subida real desde Chromium en modo celular (foto de 4000 px achicada en el navegador, sin EXIF, con corte de conexión y «Reintentar») y un build real con la foto del panel y su punto de foco en el HTML. Los tests no corren las reglas del `.htaccess`: en el hosting real verificar que `/admin/assets/cualquier.php`, `/admin/_inc/`, `/gastaldi-private/` y la carpeta de uploads den 403 o no existan.
 
 ## Seguridad (`public/.htaccess`)
 HTTPS forzado y **una sola versión: sin www** (`https://egastaldi.com.ar`), con 301. Para preferir `www`, invertir la regla 1 del `.htaccess` y `url` en `site.config.ts`. Headers: HSTS (1 año), `nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy` restrictiva, COOP y **Content-Security-Policy** ajustada a lo que usa el sitio (propio + Google Analytics/Tag Manager + embed de Google Maps + Turnstile). Nota: `script-src` lleva `'unsafe-inline'` porque la exportación estática de Next.js inyecta scripts de hidratación en línea; no hay forma de ponerles nonce sin servidor. Además: `Options -Indexes`, `ServerSignature Off`, bloqueo de `_lib/`, archivos ocultos, `*.log`, `*.md`, `*.env`.
@@ -240,7 +248,7 @@ Si agregás un servicio nuevo (otro mapa, un chat, otra analítica) y la consola
 `NEXT_PUBLIC_GA_ID` activa GA4 (se incorpora al compilar). Eventos: `whatsapp_click` (`rubro`, `producto`, `origen`) y `generate_lead` (`formulario`: contacto|mayorista, `rubro`) cuando un formulario se envía bien.
 
 ## Animaciones
-Solo `transform` y `opacity`, 150–700 ms, sin librerías: hero por palabras con stagger, aparición al scrollear (una vez), tarjetas con hover/presión, botón de WhatsApp con rebote y un pulso único a los 8 s, chip activo con indicador deslizante, filtrado con View Transitions (si el navegador lo soporta), galería con zoom desde la miniatura, shake y spinner en formularios y check animado de éxito, header que se compacta con blur, menú móvil con stagger, parallax leve del dron (solo ≥1024 px). Con `prefers-reduced-motion: reduce` todo pasa a aparecer sin movimiento. Definidas en `app/globals.css`.
+Solo `transform` y `opacity`, 150–700 ms, sin librerías: título de portada que sube y se descubre con una máscara (sin mover el layout al llegar la fuente), aparición al scrollear (una vez), tarjetas con hover/presión, botón de WhatsApp con rebote y un pulso único a los 8 s, chip activo con indicador deslizante, filtrado con View Transitions (si el navegador lo soporta), galería con zoom desde la miniatura, shake y spinner en formularios y check animado de éxito, header que se compacta con blur, menú móvil con stagger, parallax leve del dron (solo ≥1024 px). Con `prefers-reduced-motion: reduce` todo pasa a aparecer sin movimiento. Definidas en `app/globals.css`.
 
 ## Pruebas
 - **CI** (`.github/workflows/ci.yml`, en cada push): suite completa sitio + panel con el Chrome del runner, y la prueba de HEIC real con libheif.
@@ -254,14 +262,15 @@ Cubre: 5 páginas sin errores de consola/CSP en 5 tamaños (360, 390, 768, 1280,
 
 ## Publicar en Hostinger (hosting compartido)
 ```bash
-npm run build:hostinger     # genera /public_html, public_html.zip y (la primera vez) /gastaldi-private/config.php
+npm run paquetes            # paquetes/staging y paquetes/produccion (o paquetes:staging / paquetes:produccion)
 ```
-1. **Antes:** si hay Google Analytics, crear `.env.local` con `NEXT_PUBLIC_GA_ID=G-XXXX`. Abrir `gastaldi-private/config.php` y confirmar `mail_to` (destino) y `mail_from` (casilla del dominio). La clave HMAC ya viene generada.
-2. En hPanel → *Correos* crear la casilla `web@egastaldi.com.ar` (Hostinger entrega bien solo si el remitente es del propio dominio). Cargar SPF/DKIM/DMARC (ver arriba).
-3. hPanel → *Archivos* → *Administrador de archivos*: subir la carpeta **`gastaldi-private/` a la raíz del dominio (al lado de `public_html`, no adentro)**. Si no te deja, copiar `config.php` a `public_html/api/_lib/config.php` (queda bloqueado).
-4. En `public_html`: borrar la página por defecto y subir **el contenido** de `public_html/` (o `public_html.zip` y *Extraer*). Verificar que `.htaccess` quedó (archivo oculto: activar "mostrar archivos ocultos"). Si el sitio viejo (WordPress) está ahí, hacer backup primero.
-5. Activar el SSL gratuito del dominio. El `.htaccess` fuerza HTTPS y saca el `www`.
-6. Probar: las 5 páginas, una redirección vieja (`/tienda/`), un botón de WhatsApp y **los dos formularios** (ver *Probar los formularios*). Después: securityheaders.com y Search Console (enviar `sitemap.xml`).
-Cada cambio de contenido: `npm run media` (si hay medios nuevos), `npm run build:hostinger` y volver a subir `public_html/` (el `gastaldi-private` no hace falta tocarlo).
+La instalación completa, paso a paso desde hPanel, está en **[INSTALAR.md](INSTALAR.md)**. Además:
+1. **Antes:** si hay Google Analytics, crear `.env.local` con `NEXT_PUBLIC_GA_ID=G-XXXX`.
+2. En hPanel → *Correos* crear la casilla de `mail_from` (Hostinger entrega bien solo si el remitente es del propio dominio). Cargar SPF/DKIM/DMARC (ver arriba).
+3. Si el sitio viejo (WordPress) está en `public_html`, hacer backup antes de subir.
+4. Activar el SSL gratuito del dominio. El `.htaccess` fuerza HTTPS y saca el `www`.
+5. Probar: las 5 páginas, una redirección vieja (`/tienda/`), un botón de WhatsApp y **los dos formularios** (ver *Probar los formularios*). Después: securityheaders.com y Search Console (enviar `sitemap.xml`).
+
+Cada cambio de contenido: ver «Publicación: Avisar a Moscode» más arriba (paquete del panel → `npm run aplicar-paquete` → `npm run paquetes:produccion` → subir `public_html.zip`). `build:hostinger` y `build:staging` siguen como alias de `paquetes:produccion` y `paquetes:staging`.
 
 Ver `PENDIENTES.md` para lo que falta recibir del cliente.

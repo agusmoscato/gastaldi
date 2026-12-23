@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { Hanken_Grotesk } from "next/font/google";
 import { preload } from "react-dom";
 import Script from "next/script";
 import "./globals.css";
@@ -16,10 +15,9 @@ import { ListaFloat } from "@/components/lista/ListaFloat";
 import { STAGING } from "@/lib/staging";
 import { ScrollFx } from "@/components/ScrollFx";
 
-// Archivo (títulos, semi-extendida wdth 112 a peso 800: acompaña al logo extendido) va en globals.css desde /fonts, con nombre fijo,
-// porque next/font no la precarga cuando se compila en Windows (su manifiesto busca rutas con "/"). Ver el comentario en globals.css.
-const ARCHIVO = "/fonts/archivo-latin-v1.woff2";
-const sans = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+// Las dos fuentes (Archivo para títulos, semi-extendida wdth 112 a peso 800, y Hanken Grotesk para el texto) van en globals.css
+// desde /fonts, con nombre fijo, porque next/font no las precarga cuando se compila en Windows (su manifiesto busca rutas con "/").
+const FUENTES = ["/fonts/archivo-latin-v1.woff2", "/fonts/hanken-grotesk-latin-v1.woff2"];
 
 export const metadata: Metadata = {
   metadataBase: new URL(s.url),
@@ -60,10 +58,10 @@ const jsonLd = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const ga = STAGING ? undefined : process.env.NEXT_PUBLIC_GA_ID;
-  preload(ARCHIVO, { as: "font", type: "font/woff2", crossOrigin: "anonymous", fetchPriority: "high" });
+  for (const f of FUENTES) preload(f, { as: "font", type: "font/woff2", crossOrigin: "anonymous", fetchPriority: "high" });
   // suppressHydrationWarning en <html>: el script del aviso le pone data-aviso antes de pintar (ver AvisoBar).
   return (
-    <html lang="es-AR" className={sans.variable} suppressHydrationWarning>
+    <html lang="es-AR" suppressHydrationWarning>
       <body>
         {STAGING && <div role="note" className="bg-[#fde68a] px-3 py-1 text-center text-xs font-semibold text-[#111]">Versión de prueba · no es la web publicada</div>}
         <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[60] focus:bg-white focus:p-3 focus:font-bold">Saltar al contenido</a>

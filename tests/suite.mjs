@@ -321,13 +321,17 @@ T(`[chromium] Inicio en el celular con el aviso visible: CLS 0 (también el head
   await ctx.close();
 });
 /* ------------------------------ Fuente de los títulos ------------------------------ */
-T(`[${BR}] la fuente de los títulos (Archivo) va precargada en el HTML, con swap y respaldo ajustado`, async () => {
+T(`[${BR}] las fuentes (Archivo en títulos, Hanken Grotesk en el texto) van precargadas en el HTML, con swap y respaldo ajustado`, async () => {
   const html = await (await fetch(BASE + "/productos/")).text();
   assert.match(html, /<link rel="preload" href="\/fonts\/archivo-latin-v1\.woff2" as="font" crossorigin="" type="font\/woff2"/);
+  assert.match(html, /<link rel="preload" href="\/fonts\/hanken-grotesk-latin-v1\.woff2" as="font" crossorigin="" type="font\/woff2"/, "el texto (Hanken Grotesk) también va precargado");
+  assert.ok(!/_next\/static\/media\/[^"]+\.woff2/.test(html), "ninguna fuente sale de next/font");
   const css = (await Promise.all([...html.matchAll(/href="(\/_next\/static\/css\/[^"]+\.css)"/g)].map(async ([, u]) => (await fetch(BASE + u)).text()))).join("");
   assert.match(css, /font-family:Archivo;[^}]*font-display:swap;src:url\(\/fonts\/archivo-latin-v1\.woff2\)/);
   assert.match(css, /font-family:Archivo Respaldo;[^}]*size-adjust:/);
   assert.equal((await fetch(BASE + "/fonts/archivo-latin-v1.woff2")).status, 200);
+  assert.match(css, /font-family:Hanken Grotesk;[^}]*font-display:swap;src:url\(\/fonts\/hanken-grotesk-latin-v1\.woff2\)/);
+  assert.equal((await fetch(BASE + "/fonts/hanken-grotesk-latin-v1.woff2")).status, 200);
 });
 // Archivo llega tarde (red lenta): los títulos se ven primero con el respaldo medido y al cambiar no se mueve nada.
 for (const [vista, opts] of [["celular", { w: 412, h: 823, touch: true, mobile: true }], ["escritorio", { w: 1350, h: 940 }]]) {

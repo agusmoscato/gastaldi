@@ -1,3 +1,7 @@
 archivo-latin-v1.woff2: Archivo (variable, subconjunto latino de Google Fonts).
 Copyright The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo).
 Licencia: SIL Open Font License 1.1 (https://openfontlicense.org).
+
+hanken-grotesk-latin-v1.woff2: Hanken Grotesk (variable, subconjunto latino de Google Fonts).
+Copyright The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk).
+Licencia: SIL Open Font License 1.1 (https://openfontlicense.org).

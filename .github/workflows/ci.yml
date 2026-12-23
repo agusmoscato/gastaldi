@@ -47,6 +47,19 @@ jobs:
       - name: Instalar libheif
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libheif-examples libheif-plugin-libde265
       - run: npm ci
+      # Si falla, cada prueba caída (y su primer mensaje de error) queda como anotación del job:
+      # se ve en la pestaña del run y por la API pública, sin tener que bajar el log.
       - name: Suite completa (Chrome del runner)
-        run: npm run test:e2e
+        run: |
+          set +e
+          npm run test:e2e 2>&1 | tee e2e.log
+          s=${PIPESTATUS[0]}
+          if [ "$s" != 0 ]; then
+            awk '/^ *not ok /{t=$0; sub(/^ *not ok [0-9]+ - /,"",t); n++; if(n<=20){pend=1; next}}
+                 multi{e=$0; sub(/^ */,"",e); print "::error title=Prueba caída::" t " → " substr(e,1,300); multi=0; pend=0; next}
+                 pend && /^ *error: /{e=$0; sub(/^ *error: */,"",e); if(e ~ /^[|>]-?$/){multi=1; next} print "::error title=Prueba caída::" t " → " substr(e,1,300); pend=0}
+                 pend && /^ *\.\.\.$/{print "::error title=Prueba caída::" t; pend=0}' e2e.log
+            grep -m3 -E "^(Error|TypeError|RangeError)" e2e.log | sed 's/^/::error title=Error fuera de las pruebas::/'
+          fi
+          exit $s
         env: { E2E_MEDIA: "0" }
